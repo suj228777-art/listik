@@ -1,5 +1,5 @@
-const CACHE = 'listik-cache-v3';
-const FILES = ['./', './index.html', './styles.css', './app.js', './reminders.js', './manifest.webmanifest', './assets/mascot.svg', './assets/icon.svg'];
+const CACHE = 'listik-cache-v4';
+const FILES = ['./', './index.html', './styles.css', './app.js', './reminders.js', './chat.js', './breath.js', './extra.css', './manifest.webmanifest', './assets/mascot.svg', './assets/icon.svg'];
 
 self.addEventListener('install', (e) => e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES))));
 

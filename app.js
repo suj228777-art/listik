@@ -73,7 +73,22 @@
   }
   function addMessage(text,who,store=true){const el=document.createElement('div');el.className='message '+(who==='user'?'user-message':'mascot-message');el.textContent=text;$('#chatMessages').append(el);$('#chatMessages').scrollTop=$('#chatMessages').scrollHeight;if(store){state.chat=state.chat||[];state.chat.push({text,who});if(state.chat.length>80)state.chat=state.chat.slice(-80);save();}}
   if(state.chat&&state.chat.length){$('#chatMessages').innerHTML='';state.chat.forEach(m=>addMessage(m.text,m.who,false));}
-  function sendChat(text){const v=text.trim();if(!v)return;addMessage(v,'user');$('#chatInput').value='';setTimeout(()=>addMessage(replyFor(v),'mascot'),280);}
+  const wait=(ms)=>new Promise(r=>setTimeout(r,ms));
+  function showTyping(){const el=document.createElement('div');el.className='message mascot-message typing';el.innerHTML='<i></i><i></i><i></i>';$('#chatMessages').append(el);$('#chatMessages').scrollTop=$('#chatMessages').scrollHeight;return el;}
+  function setChips(chips){
+    const box=document.querySelector('.quick-prompts');if(!chips||!chips.length)return;box.innerHTML='';
+    chips.forEach(c=>{const b=document.createElement('button');b.type='button';b.textContent=c.t;
+      b.addEventListener('click',()=>{if(c.go){const nav=document.querySelector('[data-view="'+c.go+'"]');if(nav)nav.click();}else sendChat(c.send);});
+      box.append(b);});
+  }
+  let chatChain=Promise.resolve();
+  async function respond(v){
+    let r;
+    try{r=window.ListikBrain.reply(v,{tasks:state.tasks,streak:state.streak});}catch{r={msgs:[replyFor(v)]};}
+    for(const m of r.msgs){const t=showTyping();await wait(380+Math.min(1300,m.length*16));t.remove();addMessage(m,'mascot');}
+    setChips(r.chips);
+  }
+  function sendChat(text){const v=text.trim();if(!v)return;addMessage(v,'user');$('#chatInput').value='';chatChain=chatChain.then(()=>respond(v)).catch(()=>{});}
   $('#chatForm').addEventListener('submit',e=>{e.preventDefault();sendChat($('#chatInput').value);});
   document.querySelectorAll('.quick-prompts button').forEach(b=>b.addEventListener('click',()=>sendChat(b.dataset.prompt)));
   function showChat(){document.querySelector('[data-view="chatView"]').click();}

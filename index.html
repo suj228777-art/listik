@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#344900">
+  <meta name="description" content="Маленькие ежедневные шаги вместе с Листиком.">
+  <title>Листик — маленькие шаги</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./assets/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <a class="brand" href="#" aria-label="Листик — главная">
+        <span class="brand-mark">✳</span><span>листик</span>
+      </a>
+      <div class="top-actions">
+        <button class="bell-button" id="bellButton" type="button" aria-label="Включить напоминания" title="Включить напоминания">🔕</button>
+        <div class="streak-pill" title="Твоя серия">
+          <span aria-hidden="true">🔥</span><span id="streakCount">0</span><span class="streak-word">дней</span>
+        </div>
+      </div>
+    </header>
+    <p class="remind-note" id="remindNote" role="status" aria-live="polite" hidden></p>
+
+    <main>
+      <section id="homeView" class="view active" aria-labelledby="homeTitle">
+        <div class="welcome-row">
+          <div>
+            <p class="eyebrow" id="todayLabel">ТВОЙ МАЛЕНЬКИЙ ШАГ</p>
+            <h1 id="homeTitle">Привет!<br><span>Как ты сегодня?</span></h1>
+          </div>
+          <button class="add-button" id="openAdd" aria-label="Добавить задачу" title="Добавить задачу">＋</button>
+        </div>
+
+        <section class="mascot-card" aria-label="Листик">
+          <div class="mascot-copy">
+            <span class="tiny-label">ТВОЙ СПОКОЙНЫЙ ПОМОЩНИК</span>
+            <p id="mascotMessage">Не обязательно делать всё идеально. Достаточно начать с одного маленького шага.</p>
+            <button id="mascotTap" class="text-button">Поговорить с Листиком <span>↗</span></button>
+          </div>
+          <button class="mascot-stage" id="mascotButton" aria-label="Потрогать Листика">
+            <span class="spark spark-one">✦</span><span class="spark spark-two">✣</span>
+            <img src="./assets/mascot.svg" alt="" class="mascot-img">
+            <span class="mascot-shadow"></span>
+          </button>
+          <span class="mascot-hint">нажми на меня</span>
+        </section>
+
+        <section class="tasks-section">
+          <div class="section-heading">
+            <div>
+              <p class="eyebrow">БЕЗ СПЕШКИ</p>
+              <h2>Твои дела <span id="taskCount" class="count-bubble">0/0</span></h2>
+            </div>
+            <span class="small-note">Они останутся здесь,<br>пока ты их не удалишь</span>
+          </div>
+          <div id="taskList" class="task-list"></div>
+          <div id="emptyState" class="empty-state">
+            <span class="empty-leaf">✳</span>
+            <strong>Пока здесь тихо</strong>
+            <span>Добавь одну небольшую задачу — с неё и начнём.</span>
+            <button class="outline-button" id="emptyAdd">＋ Добавить задачу</button>
+          </div>
+        </section>
+
+        <section id="ignitePanel" class="ignite-panel" hidden>
+          <div class="ignite-top">
+            <span class="eyebrow">ТЫ СПРАВИЛСЯ СО СВОИМ СПИСКОМ</span>
+            <span class="ignite-emoji">✦</span>
+          </div>
+          <h2>Зажжём сегодняшний огонёк?</h2>
+          <p>Потяни листик вверх. Это твой знак: сегодня ты уделил время важному.</p>
+          <div class="slider-track" id="sliderTrack">
+            <div class="slider-fill" id="sliderFill"></div>
+            <div class="slider-label" id="sliderLabel">ПОТЯНИ ВВЕРХ</div>
+            <button class="slider-thumb" id="sliderThumb" aria-label="Потянуть вверх, чтобы зажечь огонёк">↑</button>
+          </div>
+          <span class="slider-footnote">Не гонка. Просто отметь свой день.</span>
+        </section>
+        <div id="successToast" class="success-toast" role="status" aria-live="polite">
+          <span class="toast-flame">🔥</span><strong>Огонёк зажжён!</strong><span id="toastStreak">Серия продолжается</span>
+        </div>
+      </section>
+
+      <section id="chatView" class="view chat-view" aria-labelledby="chatTitle">
+        <div class="chat-heading">
+          <p class="eyebrow">ТВОЙ ЗЕЛЁНЫЙ СОБЕСЕДНИК</p>
+          <h1 id="chatTitle">Поболтаем?</h1>
+          <p>Листик умеет поддержать и помочь разложить мысли по полочкам. Чат работает прямо в приложении — без внешнего ИИ.</p>
+        </div>
+        <div class="chat-mascot-line"><img src="./assets/mascot.svg" alt=""><span>Листик</span><span class="online-dot"></span><small>на связи</small></div>
+        <div id="chatMessages" class="chat-messages" aria-live="polite">
+          <div class="message mascot-message">Привет! 🌱 Что у тебя на уме? Можешь рассказать о своём дне или попросить помочь с маленьким планом.</div>
+        </div>
+        <div class="quick-prompts">
+          <button data-prompt="Мне трудно начать">Трудно начать</button>
+          <button data-prompt="Помоги составить план">Составить план</button>
+          <button data-prompt="Мне нужна поддержка">Нужна поддержка</button>
+        </div>
+        <form id="chatForm" class="chat-form">
+          <input id="chatInput" type="text" maxlength="500" placeholder="Напиши Листику…" autocomplete="off" aria-label="Сообщение Листику">
+          <button type="submit" aria-label="Отправить сообщение">↑</button>
+        </form>
+        <p class="local-note">Ответы Листика подготовлены заранее и подбираются по смыслу сообщения. Переписка остаётся на этом устройстве.</p>
+      </section>
+    </main>
+
+    <nav class="bottom-nav" aria-label="Основная навигация">
+      <button class="nav-item active" data-view="homeView"><span>⌂</span><small>Сегодня</small></button>
+      <button class="nav-item" data-view="chatView"><span>♡</span><small>Чат</small></button>
+    </nav>
+  </div>
+
+  <dialog id="addDialog" class="add-dialog">
+    <form id="addForm" method="dialog">
+      <div class="dialog-top"><span class="eyebrow">ЕЩЁ ОДИН МАЛЕНЬКИЙ ШАГ</span><button type="button" class="close-button" id="closeAdd" aria-label="Закрыть">×</button></div>
+      <h2>Что добавим?</h2>
+      <p>Задача останется в списке, пока ты сам её не удалишь.</p>
+      <input id="taskInput" maxlength="100" placeholder="Например, полить цветы" required>
+      <button class="primary-button" type="submit">Добавить задачу</button>
+    </form>
+  </dialog>
+
+  <div id="taskMenu" class="task-menu" hidden>
+    <button id="copyTask">▢　Скопировать текст</button>
+    <button id="deleteTask" class="delete-action">⌫　Удалить задачу</button>
+  </div>
+  <script src="./reminders.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>

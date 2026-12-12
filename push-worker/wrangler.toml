@@ -1,0 +1,18 @@
+name = "listik-push"
+main = "worker.js"
+compatibility_date = "2025-01-01"
+
+# Проверка каждые 10 минут; сама логика отправляет только в 11/17/19/21/23 по местному времени.
+[triggers]
+crons = ["*/10 * * * *"]
+
+[[kv_namespaces]]
+binding = "KV"
+id = "ВСТАВЬ_ID_KV_NAMESPACE"
+
+[vars]
+# Адрес сайта на GitHub Pages — только origin, без пути и без слэша в конце
+ALLOWED_ORIGIN = "https://ТВОЙ-АККАУНТ.github.io"
+VAPID_SUBJECT = "mailto:твоя@почта.example"
+VAPID_PUBLIC_KEY = "ВСТАВЬ_ПУБЛИЧНЫЙ_VAPID_КЛЮЧ"
+# VAPID_PRIVATE_KEY задаётся секретом: npx wrangler secret put VAPID_PRIVATE_KEY

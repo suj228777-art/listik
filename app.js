@@ -37,7 +37,14 @@
       row.append(check,label,more);$('#taskList').append(row);
     });
     const ready=total>0&&done===total;
-    $('#ignitePanel').hidden=!ready || state.sealedDate===today();
+    const lit=state.sealedDate===today();
+    $('#ignitePanel').hidden=!ready;
+    $('#ignitePanel').classList.toggle('lit',lit);
+    document.body.classList.toggle('bright',lit);
+    $('#igniteEyebrow').textContent=lit?'СВЕТ НА СЕГОДНЯ ГОРИТ':'ТЫ СПРАВИЛСЯ СО СВОИМ СПИСКОМ';
+    $('#igniteTitle').textContent=lit?'Свет зажжён!':'Зажжём сегодняшний свет?';
+    $('#igniteText').textContent=lit?`Сегодня ты уделил время важному. Серия: ${state.streak} ${plural(state.streak,['день','дня','дней'])}.`:'Потяни листик вверх. Это твой знак: сегодня ты уделил время важному.';
+    $('#igniteFoot').hidden=lit;
   }
   function openAdd(){dialog.showModal();setTimeout(()=>$('#taskInput').focus(),80)}
   $('#openAdd').addEventListener('click',openAdd);$('#emptyAdd').addEventListener('click',openAdd);$('#closeAdd').addEventListener('click',()=>dialog.close());
@@ -73,19 +80,31 @@
   $('#mascotTap').addEventListener('click',showChat);
   $('#mascotButton').addEventListener('click',()=>{const b=$('#mascotButton');b.classList.add('petted');$('#mascotMessage').textContent=['Ты молодец, что заглянул. Даже маленький шаг — уже движение.','Я здесь, чтобы напоминать: не нужно делать всё сразу.','Пусть сегодня будет достаточно просто попробовать.'][Math.floor(Math.random()*3)];setTimeout(()=>b.classList.remove('petted'),500);});
   document.querySelectorAll('.nav-item').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('.nav-item').forEach(x=>x.classList.toggle('active',x===b));document.querySelectorAll('.view').forEach(v=>v.classList.toggle('active',v.id===b.dataset.view));}));
-  const track=$('#sliderTrack'),thumb=$('#sliderThumb'),fill=$('#sliderFill');let dragging=false,startY=0,progress=0;
-  function setProgress(p){progress=Math.max(0,Math.min(1,p));thumb.style.bottom=(7+progress*20)+'px';fill.style.height=(progress*100)+'%';}
-  thumb.addEventListener('pointerdown',e=>{dragging=true;startY=e.clientY;thumb.setPointerCapture(e.pointerId);});
-  thumb.addEventListener('pointermove',e=>{if(!dragging)return;setProgress((startY-e.clientY)/75);});
-  function endDrag(){if(!dragging)return;dragging=false;if(progress>.78){ignite();}else{setProgress(0);}}
+  const track=$('#sliderTrack'),thumb=$('#sliderThumb');let dragging=false,startY=0,progress=0;
+  const THUMB_SPACE=74; // кнопка 58px + отступы 8px сверху и снизу
+  const travel=()=>Math.max(1,track.clientHeight-THUMB_SPACE);
+  function setProgress(p){progress=Math.max(0,Math.min(1,p));track.style.setProperty('--p',progress);}
+  thumb.addEventListener('pointerdown',e=>{if(state.sealedDate===today())return;dragging=true;startY=e.clientY;track.classList.add('dragging');thumb.setPointerCapture(e.pointerId);e.preventDefault();});
+  thumb.addEventListener('pointermove',e=>{if(!dragging)return;setProgress((startY-e.clientY)/travel());});
+  function endDrag(){if(!dragging)return;dragging=false;track.classList.remove('dragging');if(progress>=.85){ignite();}else{setProgress(0);}}
   thumb.addEventListener('pointerup',endDrag);thumb.addEventListener('pointercancel',endDrag);
+  thumb.addEventListener('keydown',e=>{if(['Enter',' ','ArrowUp'].includes(e.key)){e.preventDefault();ignite();}});
   function ignite(){
+    if(state.sealedDate===today())return;
     state.streak=state.sealedDate===dateBefore(today())?state.streak+1:(state.sealedDate===today()?state.streak:state.streak+1);
     // If a day was missed, rollover() has already reset the streak.
-    state.sealedDate=today();state.lastDate=today();save();render();document.body.classList.add('bright');
-    $('#toastStreak').textContent=`Твоя серия: ${state.streak} ${plural(state.streak,['день','дня','дней'])}`;
-    $('#successToast').classList.add('show');$('#ignitePanel').hidden=true;
-    setTimeout(()=>{$('#successToast').classList.remove('show');document.body.classList.remove('bright');setProgress(0);},2400);
+    state.sealedDate=today();state.lastDate=today();save();
+    setProgress(1); // листик взлетает вверх, полоса заполняется
+    const panel=$('#ignitePanel'),flash=$('#lightFlash');
+    setTimeout(()=>{flash.classList.remove('go');void flash.offsetWidth;flash.classList.add('go');},300);
+    setTimeout(()=>{
+      panel.classList.add('just-lit');
+      render(); // включает светлую тему, зажигает звёзды
+      $('#mascotMessage').textContent='Ура, свет зажжён! Сегодня ты сияешь ✨';
+      $('#toastStreak').textContent=`Твоя серия: ${state.streak} ${plural(state.streak,['день','дня','дней'])}`;
+      $('#successToast').classList.add('show');
+    },750);
+    setTimeout(()=>{$('#successToast').classList.remove('show');panel.classList.remove('just-lit');flash.classList.remove('go');setProgress(0);},3600);
   }
   function dateBefore(d){const x=new Date(d+'T12:00:00');x.setDate(x.getDate()-1);return `${x.getFullYear()}-${String(x.getMonth()+1).padStart(2,'0')}-${String(x.getDate()).padStart(2,'0')}`;}
   function plural(n,forms){const m=n%10,mm=n%100;return mm>=11&&mm<=14?forms[2]:m===1?forms[0]:m>=2&&m<=4?forms[1]:forms[2];}

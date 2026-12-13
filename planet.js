@@ -2,6 +2,7 @@
   'use strict';
   const $ = s => document.querySelector(s);
   const STORE = 'listik-worlds-v1';
+  const SAFE_STORE = STORE + '-safe';
   const FULL_STEPS = 9, FULL_TIME = 14 * 60 * 60 * 1000, STEP = FULL_TIME / FULL_STEPS;
   const NEW_WORLD_TIME = FULL_TIME + 3600000, MAX_RESIDENTS = 10;
   const canvas = $('#planetCanvas'), view = $('#concentrationView');
@@ -112,7 +113,12 @@
 
   function newPlanet(n){return {id:n,name:'Планета '+n,seed:Math.floor(Math.random()*0x7fffffff),focusMs:0,activeSince:null,nextUnlocked:false,wasPaused:false,rotation:{x:-.18,y:rand(-.4,.4)},cosmetics:{grass:'grass-default',tree:'tree-default',sand:'sand-default',water:'water-default',pattern:'pattern-default',decoration:'decoration-default'},residents:[]};}
   function load(){
-    let saved=null;try{saved=JSON.parse(localStorage.getItem(STORE));}catch{}
+    let saved=null;
+    try{saved=JSON.parse(localStorage.getItem(STORE));}catch{}
+    // Если основная запись отсутствует или повреждена, поднимаем последнюю проверенную копию.
+    if(!saved||typeof saved!=='object'||!Array.isArray(saved.planets)){
+      try{const fallback=JSON.parse(localStorage.getItem(SAFE_STORE));if(fallback&&Array.isArray(fallback.planets))saved=fallback;}catch{}
+    }
     const d={planets:[newPlanet(1)],currentId:1,nextId:2,inventory:JSON.parse(JSON.stringify(DEFAULTS)),dailyRewardDate:null,dailyTaskResidentDate:null,dailyBreathResidentDate:null,lastReward:null,pendingResidents:[],growthVersion:1};
     if(saved&&typeof saved==='object')Object.assign(d,saved);
     if(!Array.isArray(d.planets))d.planets=[];if(!d.planets.length)d.planets.push(newPlanet(1));
@@ -142,7 +148,25 @@
     d.nextId=Math.max(Number(d.nextId)||1,...d.planets.map(p=>(Number(p.id)||0)+1));
     return d;
   }
-  const data=load(), save=()=>{try{localStorage.setItem(STORE,JSON.stringify(data));}catch{}};
+  const data=load();
+  function save(){
+    const serialized=JSON.stringify(data);
+    try{
+      localStorage.setItem(STORE,serialized);
+      if(localStorage.getItem(STORE)!==serialized)throw new Error('Основная запись не прошла проверку.');
+      // Вторая копия защищает прогресс, если основная запись будет потеряна или повреждена.
+      localStorage.setItem(SAFE_STORE,serialized);
+      if(localStorage.getItem(SAFE_STORE)!==serialized)throw new Error('Резервная запись не прошла проверку.');
+      window.listikStorageError='';
+      return true;
+    }catch(error){
+      window.listikStorageError=error&&error.message?error.message:'Не удалось записать данные в хранилище.';
+      console.error('[Listik storage]',error);
+      const message=$('#planetToast');
+      if(message){message.textContent='Не удалось сохранить прогресс. Освободи место на устройстве и попробуй снова.';message.classList.add('show');}
+      return false;
+    }
+  }
   // Миграция старых жителей: однажды назначаем им контрастный цвет точек-глаз.
   save();
   const current=()=>data.planets.find(p=>p.id===data.currentId)||data.planets[0];

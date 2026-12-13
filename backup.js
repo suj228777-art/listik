@@ -20,6 +20,7 @@
 
   let pendingBackup = null;
   let pendingFileName = '';
+  let restoreReady = false;
 
   function announce(message, isError) {
     status.textContent = message;
@@ -228,21 +229,30 @@
   }
 
   async function restoreBackup() {
-    if (!pendingBackup) {
-      announce('Сначала выбери файл резервной копии и дождись проверки.', true);
-      return;
-    }
     const button = $('#confirmBackupImport');
     const warning = dialog.querySelector('.backup-import-warning');
+
+    // После успешной записи второй клик только перезапускает приложение.
+    if (restoreReady) {
+      window.location.reload();
+      return;
+    }
+    if (!pendingBackup) {
+      warning.textContent = 'Файл больше не выбран. Закрой окно и выбери резервную копию ещё раз.';
+      return;
+    }
+
     const backupToRestore = pendingBackup;
     const fileName = pendingFileName;
     const previous = {};
     button.disabled = true;
-    button.textContent = 'Восстанавливаем…';
-    warning.textContent = 'Записываем данные на это устройство. Не закрывай Listik…';
+    button.textContent = 'Сохраняем…';
+    warning.textContent = 'Шаг 1/3: проверяем доступ к хранилищу устройства…';
 
     try {
       Object.values(KEYS).forEach((key) => { previous[key] = localStorage.getItem(key); });
+
+      warning.textContent = 'Шаг 2/3: записываем резервную копию…';
       Object.entries(KEYS).forEach(([name, key]) => {
         if (name === 'reminders') return;
         const value = backupToRestore.data[name];
@@ -250,47 +260,49 @@
         else localStorage.setItem(key, value);
       });
 
-      // Сверяем запись с исходным файлом до перезапуска приложения.
+      warning.textContent = 'Шаг 3/3: проверяем сохранённые данные…';
       Object.entries(KEYS).forEach(([name, key]) => {
         if (name === 'reminders') return;
         if (localStorage.getItem(key) !== backupToRestore.data[name]) {
-          throw new Error('Не удалось сохранить раздел «' + name + '». Перезапуск отменён.');
+          throw new Error('Хранилище не подтвердило запись раздела «' + name + '».');
         }
       });
+
       const restoredWorlds = JSON.parse(localStorage.getItem(KEYS.worlds) || 'null');
       const expectedWorlds = JSON.parse(backupToRestore.data.worlds || 'null');
       if (!restoredWorlds || !Array.isArray(restoredWorlds.planets) ||
           !expectedWorlds || restoredWorlds.planets.length !== expectedWorlds.planets.length) {
-        throw new Error('Планеты не сохранились в хранилище устройства. Перезапуск отменён.');
+        throw new Error('После записи количество планет не совпадает с резервной копией.');
+      }
+      const residentCount = restoredWorlds.planets.reduce(
+        (n, planet) => n + (Array.isArray(planet.residents) ? planet.residents.length : 0), 0
+      );
+      const expectedResidents = expectedWorlds.planets.reduce(
+        (n, planet) => n + (Array.isArray(planet.residents) ? planet.residents.length : 0), 0
+      );
+      if (residentCount !== expectedResidents) {
+        throw new Error('После записи количество жителей не совпадает с резервной копией.');
       }
 
-      // Уведомления не должны задерживать восстановление остальных данных.
-      let remindersRestored = false;
+      // Настройка push-напоминаний не должна блокировать импорт.
       if (backupToRestore.data.reminders === '1') {
-        try {
-          remindersRestored = await Promise.race([
-            canRestorePushPreference(),
-            new Promise(resolve => window.setTimeout(() => resolve(false), 1000))
-          ]);
-        } catch { remindersRestored = false; }
+        canRestorePushPreference().then((available) => {
+          try {
+            if (available) localStorage.setItem(KEYS.reminders, '1');
+            else localStorage.removeItem(KEYS.reminders);
+          } catch {}
+        }).catch(() => {});
+      } else {
+        localStorage.removeItem(KEYS.reminders);
       }
-      if (remindersRestored) localStorage.setItem(KEYS.reminders, '1');
-      else localStorage.removeItem(KEYS.reminders);
 
-      try {
-        sessionStorage.setItem(
-          'listik-backup-restore-notice',
-          'Резервная копия «' + fileName + '» восстановлена: ' +
-          restoredWorlds.planets.length + ' планеты и ' +
-          restoredWorlds.planets.reduce((n, p) => n + p.residents.length, 0) + ' жителей.'
-        );
-      } catch {}
-      warning.textContent = 'Готово! Сохранено ' + restoredWorlds.planets.length +
-        ' планеты и ' + restoredWorlds.planets.reduce((n, p) => n + p.residents.length, 0) +
-        ' жителей. Сейчас Listik перезапустится…';
-      announce('Данные проверены и сохранены. Перезапускаем Listik…');
+      restoreReady = true;
       pendingBackup = null;
-      window.setTimeout(() => window.location.reload(), 1300);
+      warning.textContent = 'Данные сохранены и проверены: ' + restoredWorlds.planets.length +
+        ' планеты, ' + residentCount + ' жителей. Нажми «Перезапустить Listik», чтобы открыть восстановленный мир.';
+      announce('Резервная копия «' + fileName + '» записана в хранилище устройства.');
+      button.disabled = false;
+      button.textContent = 'Перезапустить Listik';
     } catch (error) {
       Object.entries(previous).forEach(([key, value]) => {
         try {
@@ -298,9 +310,9 @@
           else localStorage.setItem(key, value);
         } catch {}
       });
-      console.error(error);
-      warning.textContent = error && error.message ? error.message :
-        'Не удалось восстановить данные. Текущий прогресс оставлен без изменений.';
+      console.error('[Listik backup restore]', error);
+      warning.textContent = 'Импорт не выполнен: ' + (error && error.message ? error.message : 'неизвестная ошибка') +
+        ' Текущие данные оставлены без изменений.';
       announce(warning.textContent, true);
       button.disabled = false;
       button.textContent = 'Повторить восстановление';

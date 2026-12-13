@@ -491,9 +491,10 @@
     }
 
     // Узкие мостики соединяют материки, чтобы все прогулки оставались на суше.
-    function drawBridgeLayer(color,lineWidth,alpha){
-      ctx.save();ctx.strokeStyle=color;ctx.lineWidth=lineWidth;ctx.lineCap='round';ctx.lineJoin='round';ctx.globalAlpha=alpha;
+    function drawBridgeLayer(color,layerScale,alpha){
+      ctx.save();ctx.strokeStyle=color;ctx.lineCap='round';ctx.lineJoin='round';ctx.globalAlpha=alpha;
       bridgeLinks().forEach(link=>{
+        ctx.lineWidth=Math.max(4,rad*link.width*2*layerScale);
         let active=false;ctx.beginPath();
         for(let i=0;i<=36;i++){
           const t=i/36,geo=lerpGeo(LAND_REGIONS[link.from],LAND_REGIONS[link.to],t);
@@ -505,11 +506,9 @@
       });
       ctx.restore();
     }
-    const sandBridgeWidth=Math.max(5,rad*.068*2.25);
-    drawBridgeLayer('#bca17e',sandBridgeWidth,1);
-    drawBridgeLayer('#9f8b68',sandBridgeWidth*.66,.9);
-    if(greenProgress>0)drawBridgeLayer(grass,sandBridgeWidth*.48,greenProgress*.94);
-
+    drawBridgeLayer('#bca17e',1,1);
+    drawBridgeLayer('#9f8b68',.72,.9);
+    if(greenProgress>0)drawBridgeLayer(grass,.52,greenProgress*.94);
     // Контуры материков: песчаная кромка, матовая земля и всё более плотная трава.
     LAND_REGIONS.forEach((region,index)=>{
       const centre=project(region.lat,region.lon,p,cx,cy,rad);

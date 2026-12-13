@@ -165,8 +165,8 @@
     ctx.restore();
     // Глаза — только две маленькие точки. Их цвет заранее подобран по тону тела.
     ctx.fillStyle=r.eyeColor||eyeColorForLightness(storedLightness(r.color));
-    ctx.beginPath();ctx.arc(-3.25,-1.65,1.75,0,Math.PI*2);ctx.fill();
-    ctx.beginPath();ctx.arc(3.25,-1.65,1.75,0,Math.PI*2);ctx.fill();
+    ctx.beginPath();ctx.arc(-3.25,-1.65,1.55,0,Math.PI*2);ctx.fill();
+    ctx.beginPath();ctx.arc(3.25,-1.65,1.55,0,Math.PI*2);ctx.fill();
     ctx.strokeStyle='#59423c';ctx.lineWidth=.8;ctx.beginPath();ctx.arc(0,3.1,1.6,.18,Math.PI-.18);ctx.stroke();ctx.restore();
   }
 

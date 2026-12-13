@@ -204,3 +204,6 @@ body.planet-mode .planet-page-heading>p:last-child{color:#b4c0d8}
 .resident-trait-meter i.filled{background:linear-gradient(90deg,#91a65d,#c2b16e)}
 .resident-pattern{margin-top:8px!important}
 @media(max-width:390px){.resident-traits{gap:6px}.resident-trait-row{padding:6px}.resident-trait-top span{font-size:8px}}
+
+/* Внешнюю подсветку фона вокруг глобуса убираем вместе с атмосферой. */
+.planet-space:after{display:none!important}

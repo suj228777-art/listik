@@ -306,7 +306,7 @@
     return {x:dx*c+dy*s,y:-dx*s+dy*c};
   }
   function bridgeLinks(){
-    return LAND_REGIONS.map((region,index)=>({from:index,to:(index+1)%LAND_REGIONS.length,width:index===4?.155:.068}));
+    return LAND_REGIONS.map((region,index)=>({from:index,to:(index+1)%LAND_REGIONS.length,width:.055}));
   }
   function bridgeDistance(lat,lon,link){
     const a=LAND_REGIONS[link.from],b=LAND_REGIONS[link.to];

@@ -21,18 +21,6 @@
     {value:'mountains',name:'Округлые горы'},{value:'rings',name:'Кольца планеты'},
     {value:'flowers',name:'Полевые цветы'},{value:'pearls',name:'Светящиеся камешки'}
   ];
-  const PERSONALITIES = [
-    ['Любопытный исследователь','Обожает находить новые места и задавать миллион вопросов.'],
-    ['Тихий мечтатель','Любит смотреть на звёзды и придумывать истории.'],
-    ['Весёлый непоседа','Часто подпрыгивает и заражает остальных хорошим настроением.'],
-    ['Заботливый сосед','Всегда замечает, если кому-то нужна компания.'],
-    ['Сонный философ','Может задуматься посреди прогулки и забыть, куда шёл.'],
-    ['Коллекционер мелочей','Собирает красивые камешки в воображаемый карман.'],
-    ['Маленький артист','Любит танцевать, даже когда вокруг совсем тихо.'],
-    ['Смелый первооткрыватель','Не боится первым отправиться за горизонт.'],
-    ['Смешливый оптимист','Находит забавное даже в самых обычных вещах.'],
-    ['Внимательный наблюдатель','Замечает то, мимо чего остальные проходят.']
-  ];
   const SHAPES = ['round','oval','puff','bean','pear'];
   const RESIDENT_PATTERNS = [
     ['freckles','Мелкие веснушки'],['stripes','Волнистые полоски'],['patches','Мягкие пятнышки'],
@@ -52,6 +40,60 @@
   const ensureResidentEyeColor=(resident)=>{
     if(!resident.eyeColor)resident.eyeColor=eyeColorForLightness(storedLightness(resident.color));
   };
+  const TRAIT_META=[
+    {key:'sociability',label:'Общительность'},
+    {key:'curiosity',label:'Любознательность'},
+    {key:'fun',label:'Веселье'},
+    {key:'gloom',label:'Угрюмость'},
+    {key:'weirdness',label:'Странность'}
+  ];
+  // Пять больших материков связаны узкими перешейками в одну дорожную сеть.
+  const LAND_REGIONS=[
+    {lat:.16,lon:-2.42,rx:.55,ry:.39,angle:-.18,phase:.4},
+    {lat:-.16,lon:-1.22,rx:.57,ry:.40,angle:.22,phase:1.2},
+    {lat:.18,lon:0,rx:.60,ry:.43,angle:-.12,phase:2.1},
+    {lat:-.17,lon:1.22,rx:.57,ry:.40,angle:.19,phase:3.0},
+    {lat:.14,lon:2.42,rx:.55,ry:.39,angle:-.2,phase:4.1}
+  ];
+  const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
+  const wrapLon=(v)=>{while(v>Math.PI)v-=Math.PI*2;while(v< -Math.PI)v+=Math.PI*2;return v;};
+  function nearestLandRegion(lat,lon){
+    let best=0,bestScore=Infinity;
+    LAND_REGIONS.forEach((region,i)=>{
+      const dx=wrapLon(lon-region.lon)*Math.cos(lat),dy=lat-region.lat;
+      const score=dx*dx+dy*dy;
+      if(score<bestScore){bestScore=score;best=i;}
+    });
+    return best;
+  }
+  function ensureResidentProfile(resident){
+    ensureResidentEyeColor(resident);
+    if(!resident.traits){
+      resident.traits={
+        sociability:Math.round(rand(1,5)),curiosity:Math.round(rand(1,5)),
+        fun:Math.round(rand(1,5)),gloom:Math.round(rand(1,5)),weirdness:Math.round(rand(1,5))
+      };
+    }else{
+      TRAIT_META.forEach(t=>{resident.traits[t.key]=clamp(Math.round(Number(resident.traits[t.key])||1),1,5);});
+    }
+    const originalLat=Number.isFinite(Number(resident.lat))?Number(resident.lat):rand(-.3,.3);
+    const originalLon=Number.isFinite(Number(resident.lon))?Number(resident.lon):rand(-Math.PI,Math.PI);
+    if(!Number.isInteger(resident.region))resident.region=nearestLandRegion(originalLat,originalLon);
+    resident.region=clamp(resident.region,0,LAND_REGIONS.length-1);
+    const home=LAND_REGIONS[resident.region];
+    if(!Number.isFinite(resident.offsetLat))resident.offsetLat=clamp(originalLat-home.lat,-.14,.14);
+    if(!Number.isFinite(resident.offsetLon))resident.offsetLon=clamp(wrapLon(originalLon-home.lon),-.18,.18);
+    resident.offsetLat=clamp(Number(resident.offsetLat)||0,-.17,.17);
+    resident.offsetLon=clamp(Number(resident.offsetLon)||0,-.19,.19);
+    resident.walk=resident.walk||null;
+    if(!Number.isFinite(resident.nextMoveAt))resident.nextMoveAt=Date.now()+rand(1800,7200);
+    if(!Number.isFinite(resident.nextMoodAt))resident.nextMoodAt=Date.now()+rand(1500,6500);
+    if(!Number.isFinite(resident.moodUntil))resident.moodUntil=0;
+    resident.moodEmoji=resident.moodEmoji||'🌿';
+    resident.phase=Number.isFinite(resident.phase)?resident.phase:rand(0,Math.PI*2);
+    resident.scale=Number.isFinite(resident.scale)?resident.scale:rand(.86,1.14);
+    resident.wobble=Number.isFinite(resident.wobble)?resident.wobble:rand(.04,.12);
+  }
   const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');};
   const seeded=seed=>()=>{seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return ((t^t>>>14)>>>0)/4294967296;};
   const fmt=ms=>{const t=Math.max(0,Math.floor(ms/1000)),h=Math.floor(t/3600),m=Math.floor(t%3600/60),s=t%60,p=v=>String(v).padStart(2,'0');return p(h)+':'+p(m)+':'+p(s);};
@@ -83,8 +125,8 @@
     }
     d.growthVersion=2;
     d.inventory=d.inventory||{};Object.keys(DEFAULTS).forEach(k=>{if(!Array.isArray(d.inventory[k])||!d.inventory[k].length)d.inventory[k]=DEFAULTS[k].slice();});
-    d.planets.forEach(p=>{p.focusMs=Math.max(0,Number(p.focusMs)||0);p.activeSince=Number(p.activeSince)||null;p.nextUnlocked=!!p.nextUnlocked;p.residents=Array.isArray(p.residents)?p.residents:[];p.residents.forEach(ensureResidentEyeColor);p.rotation=Object.assign({x:-.18,y:0},p.rotation||{});p.cosmetics=Object.assign({grass:'grass-default',tree:'tree-default',pattern:'pattern-default',decoration:'decoration-default'},p.cosmetics||{});if(!p.seed)p.seed=Math.floor(Math.random()*0x7fffffff);});
-    d.pendingResidents.forEach(ensureResidentEyeColor);
+    d.planets.forEach(p=>{p.focusMs=Math.max(0,Number(p.focusMs)||0);p.activeSince=Number(p.activeSince)||null;p.nextUnlocked=!!p.nextUnlocked;p.residents=Array.isArray(p.residents)?p.residents:[];p.residents.forEach(ensureResidentProfile);p.rotation=Object.assign({x:-.18,y:0},p.rotation||{});p.cosmetics=Object.assign({grass:'grass-default',tree:'tree-default',pattern:'pattern-default',decoration:'decoration-default'},p.cosmetics||{});if(!p.seed)p.seed=Math.floor(Math.random()*0x7fffffff);});
+    d.pendingResidents.forEach(ensureResidentProfile);
     if(!d.planets.some(p=>p.id===d.currentId))d.currentId=d.planets[0].id;
     d.nextId=Math.max(Number(d.nextId)||1,...d.planets.map(p=>(Number(p.id)||0)+1));
     return d;

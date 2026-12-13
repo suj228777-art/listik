@@ -113,12 +113,25 @@
 
   function newPlanet(n){return {id:n,name:'Планета '+n,seed:Math.floor(Math.random()*0x7fffffff),focusMs:0,activeSince:null,nextUnlocked:false,wasPaused:false,rotation:{x:-.18,y:rand(-.4,.4)},cosmetics:{grass:'grass-default',tree:'tree-default',sand:'sand-default',water:'water-default',pattern:'pattern-default',decoration:'decoration-default'},residents:[]};}
   function load(){
-    let saved=null;
-    try{saved=JSON.parse(localStorage.getItem(STORE));}catch{}
-    // Если основная запись отсутствует или повреждена, поднимаем последнюю проверенную копию.
-    if(!saved||typeof saved!=='object'||!Array.isArray(saved.planets)){
-      try{const fallback=JSON.parse(localStorage.getItem(SAFE_STORE));if(fallback&&Array.isArray(fallback.planets))saved=fallback;}catch{}
-    }
+    const readStore=(key)=>{
+      try{
+        const value=JSON.parse(localStorage.getItem(key));
+        return value&&typeof value==='object'&&!Array.isArray(value)&&Array.isArray(value.planets)?value:null;
+      }catch{return null;}
+    };
+    const primary=readStore(STORE);
+    const fallback=readStore(SAFE_STORE);
+    // Основная запись может оставаться корректным JSON, но содержать старый мир
+    // (например, после прежнего неполного восстановления резервной копии).
+    // Поэтому сравниваем обе копии, а не используем safe только при повреждении main.
+    const completeness=(value)=>{
+      if(!value)return -1;
+      const residents=(value.planets||[]).reduce((n,p)=>n+(Array.isArray(p&&p.residents)?p.residents.length:0),0);
+      const pending=Array.isArray(value.pendingResidents)?value.pendingResidents.length:0;
+      const progress=(value.planets||[]).reduce((n,p)=>n+Math.max(0,Number(p&&p.focusMs)||0),0);
+      return value.planets.length*1e12+residents*1e9+pending*1e6+Math.min(progress,999999);
+    };
+    const saved=completeness(fallback)>completeness(primary)?fallback:primary;
     const d={planets:[newPlanet(1)],currentId:1,nextId:2,inventory:JSON.parse(JSON.stringify(DEFAULTS)),dailyRewardDate:null,dailyTaskResidentDate:null,dailyBreathResidentDate:null,lastReward:null,pendingResidents:[],growthVersion:1};
     if(saved&&typeof saved==='object')Object.assign(d,saved);
     if(!Array.isArray(d.planets))d.planets=[];if(!d.planets.length)d.planets.push(newPlanet(1));

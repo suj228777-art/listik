@@ -1,5 +1,5 @@
-const CACHE = 'listik-cache-v6';
-const FILES = ['./', './index.html', './styles.css', './app.js', './reminders.js', './chat.js', './breath.js', './planet.js', './extra.css', './manifest.webmanifest', './assets/mascot.svg', './assets/icon.svg', './assets/apple-touch-icon.png'];
+const CACHE = 'listik-cache-v7';
+const FILES = ['./', './index.html', './styles.css', './app.js', './reminders.js', './chat.js', './breath.js', './planet.js', './backup.js', './extra.css', './manifest.webmanifest', './assets/mascot.svg', './assets/icon.svg', './assets/apple-touch-icon.png'];
 
 self.addEventListener('install', (e) => e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES))));
 

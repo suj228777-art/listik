@@ -92,6 +92,24 @@
             <button class="outline-button" id="emptyAdd">＋ Добавить задачу</button>
           </div>
         </section>
+
+        <section class="backup-card" aria-labelledby="backupTitle">
+          <div class="backup-heading">
+            <span class="backup-symbol" aria-hidden="true">⌁</span>
+            <div>
+              <p class="eyebrow">ТВОИ ДАННЫЕ ПОД ЗАЩИТОЙ</p>
+              <h2 id="backupTitle">Резервная копия</h2>
+            </div>
+          </div>
+          <p class="backup-description">Сохрани задачи, серию, чат, настройки дыхания, планеты и всех жителей в одном файле. Его можно загрузить обратно или перенести на другое устройство.</p>
+          <div class="backup-actions">
+            <button type="button" class="backup-export-button" id="exportBackupButton">↓ Скачать копию</button>
+            <button type="button" class="backup-import-button" id="chooseBackupButton">↑ Загрузить копию</button>
+          </div>
+          <input type="file" id="backupFileInput" accept=".json,application/json" hidden>
+          <p class="backup-status" id="backupStatus" role="status" aria-live="polite"></p>
+          <p class="backup-footnote">Экспорт создаёт файл JSON. При импорте текущие данные заменяются данными из копии. Уведомления iOS нужно включить заново, если переносишь копию на другое устройство.</p>
+        </section>
         <div id="successToast" class="success-toast" role="status" aria-live="polite">
           <span class="toast-flame">⭐</span><strong>Свет зажжён!</strong><span id="toastStreak">Серия продолжается</span>
         </div>
@@ -216,6 +234,22 @@
     </form>
   </dialog>
 
+
+  <dialog id="backupImportDialog" class="backup-import-dialog">
+    <div class="backup-dialog-heading">
+      <div>
+        <p class="eyebrow">ВОССТАНОВЛЕНИЕ</p>
+        <h2>Загрузить резервную копию?</h2>
+      </div>
+      <button type="button" class="close-button" id="cancelBackupImport" aria-label="Закрыть">×</button>
+    </div>
+    <p class="backup-import-warning">Текущий прогресс на этом устройстве будет заменён содержимым файла. Перед продолжением убедись, что в нём нужная копия.</p>
+    <div class="backup-preview" id="backupPreview"></div>
+    <div class="backup-dialog-actions">
+      <button type="button" class="backup-cancel-button" id="cancelBackupImportBottom">Отмена</button>
+      <button type="button" class="backup-confirm-button" id="confirmBackupImport">Заменить данные</button>
+    </div>
+  </dialog>
   <div id="taskMenu" class="task-menu" hidden>
     <button id="copyTask">▢　Скопировать текст</button>
     <button id="deleteTask" class="delete-action">⌫　Удалить задачу</button>
@@ -236,5 +270,6 @@
   <script src="./app.js"></script>
   <script src="./breath.js"></script>
   <script src="./planet.js"></script>
+  <script src="./backup.js"></script>
 </body>
 </html>

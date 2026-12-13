@@ -57,6 +57,7 @@
     });
     if(data.app){try{const appData=JSON.parse(data.app);delete appData.chat;data.app=JSON.stringify(appData);}catch{}}
     // Копия фиксирует запущенную концентрацию на момент экспорта и не продолжает её во время передачи файла.
+    if(data.app===null){try{data.app=localStorage.getItem('listik-pwa-v1-safe');}catch{}}
     if(data.worlds===null){try{data.worlds=localStorage.getItem('listik-worlds-v1-safe');}catch{}}
     data.worlds = freezeActiveFocus(data.worlds);
     return {
@@ -260,6 +261,8 @@
         if (value === null) localStorage.removeItem(key);
         else localStorage.setItem(key, value);
       });
+      if(backupToRestore.data.app===null)localStorage.removeItem('listik-pwa-v1-safe');
+      else localStorage.setItem('listik-pwa-v1-safe',backupToRestore.data.app);
       // Дублируем миры в отдельный ключ: planet.js восстановит его, если основная запись пропадёт.
       if(backupToRestore.data.worlds===null)localStorage.removeItem('listik-worlds-v1-safe');
       else localStorage.setItem('listik-worlds-v1-safe',backupToRestore.data.worlds);
@@ -271,6 +274,9 @@
           throw new Error('Хранилище не подтвердило запись раздела «' + name + '».');
         }
       });
+      if(localStorage.getItem('listik-pwa-v1-safe')!==backupToRestore.data.app){
+        throw new Error('Резервная копия задач не прошла проверку.');
+      }
       if(localStorage.getItem('listik-worlds-v1-safe')!==backupToRestore.data.worlds){
         throw new Error('Резервная копия планет не прошла проверку.');
       }
@@ -311,6 +317,7 @@
       button.disabled = false;
       button.textContent = 'Перезапустить Listik';
     } catch (error) {
+      try{if(previous[KEYS.app]===null)localStorage.removeItem('listik-pwa-v1-safe');else if(previous[KEYS.app]!==undefined)localStorage.setItem('listik-pwa-v1-safe',previous[KEYS.app]);}catch{}
       try{if(previous[KEYS.worlds]===null)localStorage.removeItem('listik-worlds-v1-safe');else if(previous[KEYS.worlds]!==undefined)localStorage.setItem('listik-worlds-v1-safe',previous[KEYS.worlds]);}catch{}
       Object.entries(previous).forEach(([key, value]) => {
         try {

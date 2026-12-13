@@ -207,3 +207,80 @@ body.planet-mode .planet-page-heading>p:last-child{color:#b4c0d8}
 
 /* Внешнюю подсветку фона вокруг глобуса убираем вместе с атмосферой. */
 .planet-space:after{display:none!important}
+
+/* Исправление узких карточек характера */
+.resident-profile-info{flex:1 1 0;min-width:0;max-width:100%}
+.resident-traits{grid-template-columns:1fr;gap:6px}
+.resident-trait-row{min-width:0;max-width:100%;padding:7px 9px}
+.resident-trait-top{align-items:flex-start;flex-wrap:wrap;gap:2px 6px}
+.resident-trait-top span{min-width:0;white-space:normal;overflow-wrap:anywhere;line-height:1.25;font-size:10px}
+.resident-trait-top strong{margin-left:auto;font-size:10px}
+.resident-trait-meter{width:100%;gap:4px}
+.resident-trait-meter i{height:6px}
+.resident-profile{align-items:flex-start;min-width:0}
+#residentPreview{width:76px;height:76px}
+
+/* Голубая палитра только для вкладки концентрации */
+body.planet-mode,body.planet-mode.bright{background:#101d39;color:#e4f2ff}
+body.planet-mode .brand,body.planet-mode .brand-mark{color:#d9edff}
+body.planet-mode .brand-mark{background:#29486b}
+body.planet-mode .streak-pill,body.planet-mode .bell-button{background:#203b5b;color:#e4f2ff}
+body.planet-mode .streak-word{color:#aec8e2}
+body.planet-mode .nav-item{color:#8da9c9}
+body.planet-mode .nav-item.active{color:#d5ecff}
+body.planet-mode .planet-page-heading h1{color:#e8f4ff}
+body.planet-mode .planet-page-heading>p:last-child{color:#b4cbe3}
+body.planet-mode .planet-tab{border-color:#49698b;background:#1a3150;color:#d4e8fb}
+body.planet-mode .planet-tab strong{color:#e9f5ff}
+body.planet-mode .planet-tab small{color:#b7cde5}
+body.planet-mode .planet-tab.active{background:#b8d9f4;border-color:#d0e7fb;color:#173451;box-shadow:0 5px 16px #91c6ee30}
+body.planet-mode .planet-tab.active strong,body.planet-mode .planet-tab.active small{color:#173451}
+body.planet-mode .planet-space{border-color:#47688a;background:radial-gradient(ellipse at 50% 46%,#284b70 0%,#1c3556 48%,#122440 100%);color:#e5f3ff}
+body.planet-mode .planet-world-label{color:#d6eaff}
+body.planet-mode .planet-world-status{color:#c3d9ee}
+body.planet-mode .planet-space-hint{color:#bfd4e9}
+body.planet-mode .planet-space-hint span{color:#b5dcff}
+body.planet-mode .planet-focus-card{background:#eaf4fc;border-color:#c5dcee;color:#173653}
+body.planet-mode .planet-mini-label{color:#557a9b}
+body.planet-mode .planet-time{color:#173653}
+body.planet-mode .planet-session-time{color:#54718c}
+body.planet-mode .planet-focus-orbit{border-color:#b9d1e4;color:#49749b}
+body.planet-mode .planet-progress-track{background:#c9dbea}
+body.planet-mode .planet-progress-fill{background:linear-gradient(90deg,#77a9d2,#9cc8e7,#b9dce9)}
+body.planet-mode .planet-progress-copy{color:#557793}
+body.planet-mode .planet-focus-status{color:#365875}
+body.planet-mode .planet-focus-button{background:#24577f;color:#f2f9ff;box-shadow:0 6px 15px #1e527b30}
+body.planet-mode .planet-focus-button.running{background:#9a5d69}
+body.planet-mode .planet-focus-footnote{color:#64829c}
+body.planet-mode .planet-focus-summary{background:#d7eaf7;color:#245477}
+body.planet-mode .planet-tool-button{background:#d7e9f7;border-color:#a9c8e1;color:#245477}
+body.planet-mode .planet-reward-note{color:#bdd3e8}
+body.planet-mode .planet-customize{background:#eaf4fc;border-color:#bdd5e8;color:#173653}
+body.planet-mode .planet-section-title h2{color:#173653}
+body.planet-mode .planet-close-small{background:#d3e6f4;color:#245477}
+body.planet-mode .planet-custom-grid label{color:#456b8a}
+body.planet-mode .planet-custom-grid select{background:#f8fcff;border-color:#b7d0e3;color:#173653}
+body.planet-mode .planet-custom-hint{color:#5d7c97}
+body.planet-mode .planet-count{background:#cfe4f4;color:#245477}
+body.planet-mode .planet-resident-caption{color:#b9d0e7}
+body.planet-mode .resident-chip{border-color:#6484a5;background:#1c385a;color:#e5f3ff}
+body.planet-mode .planet-residents-empty{border-color:#6a88a8;color:#c1d6e9}
+body.planet-mode .resident-reward-banner{background:#dcecf8;border-color:#b8d4e8;color:#21496a}
+body.planet-mode .resident-reward-banner small{color:#557895}
+body.planet-mode .resident-reward-banner button{background:#326b94;color:#fff}
+body.planet-mode .planet-dialog{background:#eaf4fc;border-color:#b8d4e8;color:#173653}
+body.planet-mode .planet-dialog-top h2{color:#173653}
+body.planet-mode .resident-profile{background:#d9eaf6}
+body.planet-mode .resident-trait-row{background:#f7fbff;border-color:#c0d8e9}
+body.planet-mode .resident-trait-top span{color:#315d7e}
+body.planet-mode .resident-trait-top strong{color:#426d8d}
+body.planet-mode .resident-trait-meter i{background:#d5e1eb}
+body.planet-mode .resident-trait-meter i.filled{background:linear-gradient(90deg,#4c89b6,#82b9d8)}
+body.planet-mode .resident-pattern{color:#52728c}
+body.planet-mode .resident-name-label,body.planet-mode .resident-planet-label{color:#315d7e}
+body.planet-mode .resident-name-label input,body.planet-mode .resident-planet-label select{background:#f8fcff;border-color:#b7d0e3;color:#173653}
+body.planet-mode .resident-no-space{background:#f4e3e5;color:#8a4654}
+body.planet-mode .planet-toast{background:#d9edfb;color:#173e5f}
+body.planet-mode .planet-space:before{opacity:.55}
+body.planet-mode .bottom-nav{background:rgba(10,25,48,.96);border-top-color:#355574}
+body.planet-mode .nav-item.active{color:#c5e5ff}

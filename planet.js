@@ -192,18 +192,15 @@
     else summary='Спасибо за время, подаренное '+name+'.';
     renderAll();$('#focusSummary').textContent=summary;$('#focusSummary').hidden=false;
   }
-  let leavingNoticeSent=false;
-  async function showFocusNotice(reason){
+  async function showFocusNotice(){
     if(!('Notification' in window)||Notification.permission!=='granted')return;
-    const message=reason==='tab'
-      ?'Ты переключился на другую вкладку. Таймер поставлен на паузу — вернись, когда будешь готов. 🌱'
-      :'Ты вышел из Listik. Время концентрации сохранено, а таймер остановлен. Возвращайся, когда будешь готов. 🌱';
+    const message='Ты переключился на другую вкладку Listik. Таймер поставлен на паузу — возвращайся, когда будешь готов. 🌱';
     try{
       const registration=await navigator.serviceWorker.ready;
       await registration.showNotification('Пауза в концентрации', {
         body:message,
-        icon:'./assets/apple-touch-icon.png',
-        badge:'./assets/apple-touch-icon.png',
+        icon:'./apple-touch-icon.png',
+        badge:'./apple-touch-icon.png',
         tag:'listik-focus-away',
         renotify:false,
         data:{url:'./'}
@@ -232,7 +229,7 @@
       ?'Таймер остановлен: ты перешёл в другую вкладку. Накопленное время сохранено.'
       :'Таймер остановлен, потому что приложение ушло в фон. Всё накопленное время сохранено.';
     toast('Концентрация на паузе. Прогресс сохранён. 🌙');
-    if(notify)showFocusNotice(reason);
+    if(notify)showFocusNotice();
     return true;
   }
   function startFocus(){const active=running(),p=current();if(active){if(active.id===p.id)finishFocus();else toast('Сначала заверши концентрацию на другой планете.');return;}if(p.nextUnlocked){toast('Этот мир уже подарил новую планету. Выбери её, чтобы начать новую историю. ✨');return;}p.activeSince=Date.now();p.wasPaused=false;$('#focusSummary').hidden=true;save();renderAll();toast('Концентрация началась. Пусть мир растёт в своём темпе. 🌱');}
@@ -720,11 +717,14 @@
   function updateTimer(){const p=running();if(p&&totalMs(p,Date.now())>=NEW_WORLD_TIME){unlockPlanet(p);return;}if(view.classList.contains('active')){renderDashboard();renderTabs();drawPlanet(performance.now());}}
   function animate(now){if(!document.hidden&&view.classList.contains('active'))drawPlanet(now);requestAnimationFrame(animate);}
   requestAnimationFrame(animate);setInterval(updateTimer,1000);
+  // Блокировка экрана и сворачивание PWA на iOS дают одинаковый сигнал hidden.
+  // Поэтому не ставим таймер на паузу при скрытии страницы: время считается по Date.now()
+  // и корректно обновляется после возвращения. Внутренние вкладки по-прежнему ставят паузу
+  // через обработчик .nav-item выше.
   document.addEventListener('visibilitychange',()=>{
-    if(document.hidden){if(!leavingNoticeSent){leavingNoticeSent=pauseFocus('app',true);}}
-    else{leavingNoticeSent=false;updateTimer();}
+    if(!document.hidden)updateTimer();
   });
-  window.addEventListener('pagehide',()=>{if(!leavingNoticeSent)leavingNoticeSent=pauseFocus('app',true);});
+  window.addEventListener('pagehide',save);
   window.addEventListener('resize',()=>drawPlanet(performance.now()));
   const activeAtLoad=running();if(activeAtLoad&&totalMs(activeAtLoad,Date.now())>=NEW_WORLD_TIME)unlockPlanet(activeAtLoad);
   renderAll();

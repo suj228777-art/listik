@@ -57,6 +57,7 @@
     });
     if(data.app){try{const appData=JSON.parse(data.app);delete appData.chat;data.app=JSON.stringify(appData);}catch{}}
     // Копия фиксирует запущенную концентрацию на момент экспорта и не продолжает её во время передачи файла.
+    if(data.worlds===null){try{data.worlds=localStorage.getItem('listik-worlds-v1-safe');}catch{}}
     data.worlds = freezeActiveFocus(data.worlds);
     return {
       format: FORMAT,
@@ -259,6 +260,9 @@
         if (value === null) localStorage.removeItem(key);
         else localStorage.setItem(key, value);
       });
+      // Дублируем миры в отдельный ключ: planet.js восстановит его, если основная запись пропадёт.
+      if(backupToRestore.data.worlds===null)localStorage.removeItem('listik-worlds-v1-safe');
+      else localStorage.setItem('listik-worlds-v1-safe',backupToRestore.data.worlds);
 
       warning.textContent = 'Шаг 3/3: проверяем сохранённые данные…';
       Object.entries(KEYS).forEach(([name, key]) => {
@@ -267,6 +271,9 @@
           throw new Error('Хранилище не подтвердило запись раздела «' + name + '».');
         }
       });
+      if(localStorage.getItem('listik-worlds-v1-safe')!==backupToRestore.data.worlds){
+        throw new Error('Резервная копия планет не прошла проверку.');
+      }
 
       const restoredWorlds = JSON.parse(localStorage.getItem(KEYS.worlds) || 'null');
       const expectedWorlds = JSON.parse(backupToRestore.data.worlds || 'null');
@@ -304,6 +311,7 @@
       button.disabled = false;
       button.textContent = 'Перезапустить Listik';
     } catch (error) {
+      try{if(previous[KEYS.worlds]===null)localStorage.removeItem('listik-worlds-v1-safe');else if(previous[KEYS.worlds]!==undefined)localStorage.setItem('listik-worlds-v1-safe',previous[KEYS.worlds]);}catch{}
       Object.entries(previous).forEach(([key, value]) => {
         try {
           if (value === null) localStorage.removeItem(key);

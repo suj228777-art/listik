@@ -5,12 +5,18 @@
   const storageKey = 'listik-pwa-v1';
   let state;
   try { state = JSON.parse(localStorage.getItem(storageKey)) || null; } catch { state = null; }
-  if (!state) state = {tasks:[], streak:0, lastDate:today(), sealedDate:null, chat:[]};
+  if (!state) state = {tasks:[], streak:0, lastDate:today(), sealedDate:null, chat:[], streakSeriesIndex:0, streakSeriesMilestones:[]};
+  if (!Number.isInteger(state.streakSeriesIndex)) state.streakSeriesIndex=0;
+  if (!Array.isArray(state.streakSeriesMilestones)) state.streakSeriesMilestones=[];
   function save(){ localStorage.setItem(storageKey, JSON.stringify(state)); if(window.listikSync) window.listikSync(); }
   function rollover(){
     const now=today(), gap=state.lastDate ? dateDiff(state.lastDate,now) : 0;
     if(gap>0){
-      if(gap>1 || state.sealedDate!==state.lastDate) state.streak=0;
+      if(gap>1 || state.sealedDate!==state.lastDate){
+        if(state.streak>0) state.streakSeriesIndex=(state.streakSeriesIndex||0)+1;
+        state.streak=0;
+        state.streakSeriesMilestones=[];
+      }
       state.tasks.forEach(t=>t.done=false);
       state.lastDate=now;
     }
@@ -109,6 +115,12 @@
     state.streak=state.sealedDate===dateBefore(today())?state.streak+1:(state.sealedDate===today()?state.streak:state.streak+1);
     // If a day was missed, rollover() has already reset the streak.
     state.sealedDate=today();state.lastDate=today();save();
+    const firstSeries=(state.streakSeriesIndex||0)===0;
+    const residentMilestone=firstSeries ? (state.streak===1 || (state.streak>=5 && state.streak%5===0)) : (state.streak>=5 && state.streak%5===0);
+    if(residentMilestone && !state.streakSeriesMilestones.includes(state.streak)){
+      state.streakSeriesMilestones.push(state.streak); save();
+      document.dispatchEvent(new CustomEvent('listik:resident-reward',{detail:{streak:state.streak,series:state.streakSeriesIndex||0}}));
+    }
     setProgress(1); // листик взлетает вверх, полоса заполняется
     const panel=$('#ignitePanel'),flash=$('#lightFlash');
     setTimeout(()=>{flash.classList.remove('go');void flash.offsetWidth;flash.classList.add('go');},300);

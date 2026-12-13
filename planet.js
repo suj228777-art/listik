@@ -1,0 +1,288 @@
+(() => {
+  'use strict';
+  const $ = s => document.querySelector(s);
+  const STORE = 'listik-worlds-v1';
+  const STEP = 1200000, FULL_STEPS = 9, FULL_TIME = STEP * FULL_STEPS;
+  const NEW_WORLD_TIME = FULL_TIME + 3600000, MAX_RESIDENTS = 10;
+  const canvas = $('#planetCanvas'), view = $('#concentrationView');
+  if (!canvas || !view) return;
+
+  const DEFAULTS = {
+    grass:[{id:'grass-default',name:'Шалфейная',value:'#8cab64'}],
+    tree:[{id:'tree-default',name:'Лесная',value:'#4d7945'}],
+    pattern:[{id:'pattern-default',name:'Без узора',value:'none'}],
+    decoration:[{id:'decoration-default',name:'Без украшений',value:'none'}]
+  };
+  const PATTERNS = [
+    {value:'contours',name:'Мягкие контуры'},{value:'waves',name:'Лунные волны'},
+    {value:'dots',name:'Россыпь точек'},{value:'stars',name:'Звёздная пыль'}
+  ];
+  const DECORATIONS = [
+    {value:'mountains',name:'Округлые горы'},{value:'rings',name:'Кольца планеты'},
+    {value:'flowers',name:'Полевые цветы'},{value:'pearls',name:'Светящиеся камешки'}
+  ];
+  const PERSONALITIES = [
+    ['Любопытный исследователь','Обожает находить новые места и задавать миллион вопросов.'],
+    ['Тихий мечтатель','Любит смотреть на звёзды и придумывать истории.'],
+    ['Весёлый непоседа','Часто подпрыгивает и заражает остальных хорошим настроением.'],
+    ['Заботливый сосед','Всегда замечает, если кому-то нужна компания.'],
+    ['Сонный философ','Может задуматься посреди прогулки и забыть, куда шёл.'],
+    ['Коллекционер мелочей','Собирает красивые камешки в воображаемый карман.'],
+    ['Маленький артист','Любит танцевать, даже когда вокруг совсем тихо.'],
+    ['Смелый первооткрыватель','Не боится первым отправиться за горизонт.'],
+    ['Смешливый оптимист','Находит забавное даже в самых обычных вещах.'],
+    ['Внимательный наблюдатель','Замечает то, мимо чего остальные проходят.']
+  ];
+  const SHAPES = ['round','oval','puff','bean','pear'];
+  const RESIDENT_PATTERNS = [
+    ['freckles','Мелкие веснушки'],['stripes','Волнистые полоски'],['patches','Мягкие пятнышки'],
+    ['swirl','Закрученный завиток'],['stardust','Звёздная пыль'],['dots','Неровная россыпь']
+  ];
+  const rand=(a,b)=>a+Math.random()*(b-a), pick=a=>a[Math.floor(Math.random()*a.length)];
+  const makeId=s=>s+'-'+Date.now().toString(36)+'-'+Math.floor(Math.random()*0xffffff).toString(36);
+  const hsl=(h,s,l)=>'hsl('+Math.round(h)+' '+Math.round(s)+'% '+Math.round(l)+'%)';
+  const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');};
+  const seeded=seed=>()=>{seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return ((t^t>>>14)>>>0)/4294967296;};
+  const fmt=ms=>{const t=Math.max(0,Math.floor(ms/1000)),h=Math.floor(t/3600),m=Math.floor(t%3600/60),s=t%60,p=v=>String(v).padStart(2,'0');return p(h)+':'+p(m)+':'+p(s);};
+  const shortTime=ms=>{const t=Math.max(0,Math.ceil(ms/1000)),m=Math.floor(t/60),s=t%60,h=Math.floor(m/60);return h?h+' ч '+String(m%60).padStart(2,'0')+' мин':String(m).padStart(2,'0')+':'+String(s).padStart(2,'0');};
+  const plural=(n,f)=>{const a=n%10,b=n%100;return b>=11&&b<=14?f[2]:a===1?f[0]:a>=2&&a<=4?f[1]:f[2];};
+
+  function newPlanet(n){return {id:n,name:'Планета '+n,seed:Math.floor(Math.random()*0x7fffffff),focusMs:0,activeSince:null,nextUnlocked:false,rotation:{x:-.18,y:rand(-.4,.4)},cosmetics:{grass:'grass-default',tree:'tree-default',pattern:'pattern-default',decoration:'decoration-default'},residents:[]};}
+  function load(){
+    let saved=null;try{saved=JSON.parse(localStorage.getItem(STORE));}catch{}
+    const d={planets:[newPlanet(1)],currentId:1,nextId:2,inventory:JSON.parse(JSON.stringify(DEFAULTS)),dailyRewardDate:null,lastReward:null,pendingResidents:[]};
+    if(saved&&typeof saved==='object')Object.assign(d,saved);
+    if(!Array.isArray(d.planets))d.planets=[];if(!d.planets.length)d.planets.push(newPlanet(1));
+    if(!Array.isArray(d.pendingResidents))d.pendingResidents=[];
+    d.inventory=d.inventory||{};Object.keys(DEFAULTS).forEach(k=>{if(!Array.isArray(d.inventory[k])||!d.inventory[k].length)d.inventory[k]=DEFAULTS[k].slice();});
+    d.planets.forEach(p=>{p.focusMs=Math.max(0,Number(p.focusMs)||0);p.activeSince=Number(p.activeSince)||null;p.nextUnlocked=!!p.nextUnlocked;p.residents=Array.isArray(p.residents)?p.residents:[];p.rotation=Object.assign({x:-.18,y:0},p.rotation||{});p.cosmetics=Object.assign({grass:'grass-default',tree:'tree-default',pattern:'pattern-default',decoration:'decoration-default'},p.cosmetics||{});if(!p.seed)p.seed=Math.floor(Math.random()*0x7fffffff);});
+    if(!d.planets.some(p=>p.id===d.currentId))d.currentId=d.planets[0].id;
+    d.nextId=Math.max(Number(d.nextId)||1,...d.planets.map(p=>(Number(p.id)||0)+1));
+    return d;
+  }
+  const data=load(), save=()=>{try{localStorage.setItem(STORE,JSON.stringify(data));}catch{}};
+  const current=()=>data.planets.find(p=>p.id===data.currentId)||data.planets[0];
+  const running=()=>data.planets.find(p=>p.activeSince);
+  const totalMs=(p,now)=>p.focusMs+(p.activeSince?Math.max(0,(now||Date.now())-p.activeSince):0);
+  const steps=(p,now)=>Math.min(FULL_STEPS,Math.floor(totalMs(p,now)/STEP));
+  const owned=(type,id)=>{const a=data.inventory[type]||[];return a.find(x=>x.id===id)||a[0]||DEFAULTS[type][0];};
+  let toastTimer=0;
+  function toast(message){const el=$('#planetToast');el.textContent=message;el.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove('show'),3200);}
+  function status(n,p){if(!n)return 'пока безжизненный';if(n<3)return 'первые ростки появились';if(n<6)return 'трава и кустики';if(n<9)return 'подрастают деревья';return p.nextUnlocked?'открыл новый мир':'полностью озеленён';}
+  function statusText(n){if(!n)return 'Пока это тихая каменистая планета. Первый росток появится после 20 минут концентрации.';if(n<3)return 'На планете появились первые травинки. Каждый следующий отрезок времени добавляет жизни.';if(n<6)return 'Трава уже заметна, а среди неё пробиваются первые кустарники.';if(n<9)return 'Теперь здесь растут деревья. Ещё немного — и планета станет полностью зелёной.';return 'Планета полностью озеленилась! Проведи здесь ещё час концентрации, чтобы открыть новый пустой мир.';}
+  function renderTabs(){const host=$('#planetTabs');host.innerHTML='';const active=running();data.planets.forEach(p=>{const b=document.createElement('button');b.type='button';b.className='planet-tab'+(p.id===data.currentId?' active':'');b.disabled=!!active&&active.id!==p.id;const t=document.createElement('strong');t.textContent=p.name;const s=document.createElement('small');s.textContent=steps(p,Date.now())+'/9 · '+p.residents.length+' жителей';b.append(t,s);b.addEventListener('click',()=>selectPlanet(p.id));host.append(b);});}
+  function selectPlanet(pid){const active=running();if(active&&active.id!==pid){toast('Сначала закончи текущую концентрацию — планета подождёт. 🌙');return;}data.currentId=pid;save();$('#focusSummary').hidden=true;renderAll();}
+  function renderDashboard(){
+    const p=current(),now=Date.now(),ms=totalMs(p,now),n=steps(p,now),on=!!p.activeSince;
+    $('#planetWorldLabel').textContent='МИР '+p.id;$('#planetWorldStatus').textContent=status(n,p);$('#focusTimer').textContent=fmt(ms);
+    $('#focusSessionTimer').textContent=on?'Эта сессия: '+fmt(now-p.activeSince):'Сессия не запущена';
+    $('#planetGrowthCount').textContent=n+' из 9 этапов';$('#focusProgress').style.width=Math.min(100,ms/FULL_TIME*100)+'%';
+    if(n<FULL_STEPS)$('#focusNext').textContent='До роста: '+shortTime(STEP-(ms%STEP));
+    else if(!p.nextUnlocked)$('#focusNext').textContent='До новой планеты: '+shortTime(Math.max(0,NEW_WORLD_TIME-ms));
+    else $('#focusNext').textContent='Этот мир уже открыл следующий';
+    $('#focusStatus').textContent=statusText(n);
+    const b=$('#focusButton');b.textContent=on?'Закончить концентрацию':'✦ Начать концентрироваться';b.classList.toggle('running',on);b.setAttribute('aria-pressed',on?'true':'false');
+    $('#residentCount').textContent=p.residents.length+'/'+MAX_RESIDENTS;
+  }
+  function fillSelect(el,list,value){el.innerHTML='';list.forEach(x=>{const o=document.createElement('option');o.value=x.id;o.textContent=x.name;el.append(o);});el.value=list.some(x=>x.id===value)?value:list[0].id;}
+  function renderCustom(){const p=current();fillSelect($('#planetGrassSelect'),data.inventory.grass,p.cosmetics.grass);fillSelect($('#planetTreeSelect'),data.inventory.tree,p.cosmetics.tree);fillSelect($('#planetPatternSelect'),data.inventory.pattern,p.cosmetics.pattern);fillSelect($('#planetDecorSelect'),data.inventory.decoration,p.cosmetics.decoration);}
+  function renderResidents(){
+    const p=current(),host=$('#planetResidentList');host.innerHTML='';
+    if(!p.residents.length){const e=document.createElement('div');e.className='planet-residents-empty';e.textContent='Пока здесь никого нет. Жители появятся в награду за серию выполненных дней.';host.append(e);}
+    else p.residents.forEach(r=>{const b=document.createElement('button');b.type='button';b.className='resident-chip';const face=document.createElement('span');face.className='resident-chip-face';face.style.setProperty('--resident-color',r.color||'#9bb875');const name=document.createElement('span');name.textContent=r.name||'Безымянный';b.append(face,name);b.addEventListener('click',()=>openResident(r,false));host.append(b);});
+    $('#residentRewardBanner').hidden=!data.pendingResidents.length;if(data.pendingResidents.length)$('#residentRewardText').textContent=data.pendingResidents.length===1?'Выбери ему планету и придумай имя.':'Тебя ждут '+data.pendingResidents.length+' новых жителей.';
+    $('#residentCount').textContent=p.residents.length+'/'+MAX_RESIDENTS;
+  }
+  function renderDaily(){const b=$('#dailyPlanetReward'),n=$('#dailyPlanetRewardNote'),done=data.dailyRewardDate===today();b.disabled=done;b.textContent=done?'✓ Сюрприз получен':'🎁 Забрать сюрприз';n.textContent=data.lastReward?(done?'Сегодня выпало: '+data.lastReward.name+'. Загляни завтра за новым подарком.':'Последний подарок: '+data.lastReward.name+'. Новый сюрприз можно получить сегодня.'):'Каждый день здесь появляется новый маленький подарок для твоей вселенной.';}
+  function renderAll(){renderTabs();renderDashboard();renderCustom();renderResidents();renderDaily();drawPlanet(performance.now());}
+
+  function unlockPlanet(p){if(!p||p.nextUnlocked)return false;p.focusMs=NEW_WORLD_TIME;p.activeSince=null;p.nextUnlocked=true;const fresh=newPlanet(data.nextId++);data.planets.push(fresh);data.currentId=fresh.id;save();renderAll();toast('Новый мир открыт! '+fresh.name+' ждёт, когда ты его оживишь. ✨');return true;}
+  function checkUnlock(p,now){return !!p&&!p.nextUnlocked&&totalMs(p,now)>=NEW_WORLD_TIME&&unlockPlanet(p);}
+  function finishFocus(){
+    const p=current();if(!p.activeSince)return;const now=Date.now(),before=steps(p,p.activeSince);
+    p.focusMs+=Math.max(0,now-p.activeSince);p.activeSince=null;const after=steps(p,now),name=p.name;save();checkUnlock(p,now);
+    const gained=Math.max(0,after-before);let summary;
+    if(gained)summary='За эту сессию планета прошла '+gained+' '+plural(gained,['этап','этапа','этапов'])+' роста. Она стала ещё зеленее! 🌱';
+    else if(after<FULL_STEPS)summary='Сессия завершена. До следующего этапа осталось '+shortTime(STEP-(p.focusMs%STEP))+'. Даже короткая передышка считается.';
+    else if(!p.nextUnlocked)summary='Сессия завершена. До новой планеты осталось '+shortTime(Math.max(0,NEW_WORLD_TIME-p.focusMs))+'.';
+    else summary='Спасибо за время, подаренное '+name+'.';
+    renderAll();$('#focusSummary').textContent=summary;$('#focusSummary').hidden=false;
+  }
+  function startFocus(){const active=running(),p=current();if(active){if(active.id===p.id)finishFocus();else toast('Сначала заверши концентрацию на другой планете.');return;}if(p.nextUnlocked){toast('Этот мир уже подарил новую планету. Выбери её, чтобы начать новую историю. ✨');return;}p.activeSince=Date.now();$('#focusSummary').hidden=true;save();renderAll();toast('Концентрация началась. Пусть мир растёт в своём темпе. 🌱');}
+  function claimDaily(){
+    if(data.dailyRewardDate===today())return;const type=pick(['grass','tree','pattern','decoration']);let reward;
+    if(type==='grass'||type==='tree')reward={id:makeId(type),name:pick(['Мятный','Лимонный','Мшистый','Лавандовый','Медовый','Ягодный','Морской','Персиковый'])+(type==='grass'?' оттенок':' цвет'),value:hsl(type==='grass'?rand(70,155):rand(20,145),rand(28,62),rand(39,68))};
+    else if(type==='pattern'){const v=pick(PATTERNS);reward={id:makeId(type),name:v.name,value:v.value};}
+    else{const v=pick(DECORATIONS);reward={id:makeId(type),name:v.name,value:v.value};}
+    data.inventory[type].push(reward);data.dailyRewardDate=today();data.lastReward={type,name:reward.name,id:reward.id};save();renderCustom();renderDaily();toast('Тебе выпало: '+reward.name+'! Открой настройки планеты, чтобы применить подарок.');
+  }
+
+  function makeResident(){
+    const hue=rand(0,360),pattern=pick(RESIDENT_PATTERNS),personality=pick(PERSONALITIES),other=(hue+rand(95,235))%360,marks=[];
+    for(let i=0;i<9;i++)marks.push({x:rand(-5.4,5.4),y:rand(-5.8,5.8),r:rand(.7,1.7),a:rand(0,Math.PI*2)});
+    return {id:makeId('resident'),name:'',color:hsl(hue,rand(48,78),rand(38,68)),patternColor:hsl(other,rand(45,80),rand(33,72)),shape:pick(SHAPES),pattern:pattern[0],patternName:pattern[1],patternMarks:marks,personality:personality[0],personalityText:personality[1],lat:rand(-.48,.48),lon:rand(-Math.PI,Math.PI),phase:rand(0,Math.PI*2),wobble:rand(.04,.12),speed:rand(-.12,.12),scale:rand(.86,1.14)};}
+  document.addEventListener('listik:resident-reward',e=>{data.pendingResidents.push(makeResident());save();renderResidents();const n=e.detail&&e.detail.streak||1;toast('Награда за '+n+' '+plural(n,['день','дня','дней'])+' серии — новый житель! ✿');});
+
+  function drawResident(ctx,r,x,y,scale,time){
+    const s=scale*(r.scale||1),bob=Math.sin(time*4.2+r.phase)*1.5*s,leg=Math.sin(time*8+r.phase)*2.4*s;
+    ctx.save();ctx.translate(x,y+bob);ctx.scale(s,s);ctx.lineCap='round';ctx.lineJoin='round';ctx.strokeStyle='#4b3b37';ctx.lineWidth=1.65;
+    ctx.beginPath();ctx.moveTo(-4.2,7.3);ctx.lineTo(-4.2+leg*.42,11.4);ctx.moveTo(4.2,7.3);ctx.lineTo(4.2-leg*.42,11.4);ctx.stroke();
+    ctx.fillStyle='#59413a';ctx.beginPath();ctx.ellipse(-4.2+leg*.42,11.6,2.2,1.05,-.15,0,Math.PI*2);ctx.fill();ctx.beginPath();ctx.ellipse(4.2-leg*.42,11.6,2.2,1.05,.15,0,Math.PI*2);ctx.fill();
+    ctx.save();ctx.beginPath();
+    if(r.shape==='oval')ctx.ellipse(0,0,8.5,10.1,0,0,Math.PI*2);
+    else if(r.shape==='puff')ctx.ellipse(0,.2,10,8.4,0,0,Math.PI*2);
+    else if(r.shape==='bean'){ctx.moveTo(-8,-5);ctx.bezierCurveTo(-11,-1,-8,8,-2,9);ctx.bezierCurveTo(7,12,11,4,8,-4);ctx.bezierCurveTo(6,-11,-4,-11,-8,-5);ctx.closePath();}
+    else if(r.shape==='pear'){ctx.moveTo(0,-9);ctx.bezierCurveTo(7,-9,11,-1,9,5);ctx.bezierCurveTo(8,12,-8,12,-9,5);ctx.bezierCurveTo(-11,-1,-7,-9,0,-9);ctx.closePath();}
+    else ctx.ellipse(0,0,9.1,9.1,0,0,Math.PI*2);
+    ctx.fillStyle=r.color;ctx.fill();ctx.strokeStyle='#54433b';ctx.lineWidth=1.05;ctx.stroke();ctx.clip();
+    ctx.globalAlpha=.68;ctx.strokeStyle=r.patternColor;ctx.fillStyle=r.patternColor;ctx.lineWidth=1.5;const marks=r.patternMarks||[];
+    if(r.pattern==='stripes'){
+      marks.slice(0,5).forEach(m=>{ctx.beginPath();ctx.moveTo(-11,m.y);ctx.bezierCurveTo(-5,m.y+m.a*1.8,4,m.y-m.a*1.4,11,m.y+Math.sin(m.a)*2);ctx.stroke();});
+    }else if(r.pattern==='swirl'){
+      marks.slice(0,4).forEach(m=>{ctx.beginPath();ctx.arc(m.x,m.y,1.2+m.r*1.15,m.a,m.a+Math.PI*(1.15+m.r*.35));ctx.stroke();});
+    }else if(r.pattern==='patches'){
+      marks.slice(0,4).forEach(m=>{ctx.beginPath();ctx.ellipse(m.x,m.y,1.8+m.r*1.2,1.4+m.r*.8,m.a,0,Math.PI*2);ctx.fill();});
+    }else if(r.pattern==='stardust'){
+      marks.forEach(m=>{ctx.save();ctx.translate(m.x,m.y);ctx.rotate(m.a);ctx.beginPath();ctx.moveTo(0,-m.r*1.7);ctx.quadraticCurveTo(m.r*.35,-m.r*.35,m.r*1.5,0);ctx.quadraticCurveTo(m.r*.35,m.r*.35,0,m.r*1.7);ctx.quadraticCurveTo(-m.r*.35,m.r*.35,-m.r*1.5,0);ctx.quadraticCurveTo(-m.r*.35,-m.r*.35,0,-m.r*1.7);ctx.fill();ctx.restore();});
+    }else{
+      marks.forEach(m=>{ctx.beginPath();ctx.ellipse(m.x,m.y,m.r,m.r*.72,m.a,0,Math.PI*2);ctx.fill();});
+    }
+    ctx.restore();
+    // Глаза всегда контрастные, даже если тело почти чёрное.
+    ctx.fillStyle='#fff9e9';ctx.strokeStyle='#493a35';ctx.lineWidth=.85;ctx.beginPath();ctx.ellipse(-3.55,-1.7,2.35,3.05,-.08,0,Math.PI*2);ctx.fill();ctx.stroke();
+    ctx.beginPath();ctx.ellipse(3.55,-1.7,2.35,3.05,.08,0,Math.PI*2);ctx.fill();ctx.stroke();
+    ctx.fillStyle='#30252a';ctx.beginPath();ctx.arc(-3.1,-1.2,1.1,0,Math.PI*2);ctx.fill();ctx.beginPath();ctx.arc(4,-1.2,1.1,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(-3.45,-1.65,.42,0,Math.PI*2);ctx.fill();ctx.beginPath();ctx.arc(3.65,-1.65,.42,0,Math.PI*2);ctx.fill();
+    ctx.strokeStyle='#59423c';ctx.lineWidth=.8;ctx.beginPath();ctx.arc(0,3.1,1.6,.18,Math.PI-.18);ctx.stroke();ctx.restore();
+  }
+
+  let hitTargets=[],pointer=null;
+  const cache=new Map();
+  function features(p){
+    if(cache.has(p.id))return cache.get(p.id);
+    // Вся география использует постоянный seed планеты: она не меняется после перезагрузки.
+    const r=seeded(p.seed), rf=(a,b)=>a+r()*(b-a);
+    const point=()=>{const y=rf(-.87,.87);return {lat:Math.asin(y),lon:rf(-Math.PI,Math.PI)};};
+    const many=(n,more)=>Array.from({length:n},()=>Object.assign(point(),more()));
+    const f={
+      terrain:many(92,()=>({size:rf(5.5,17),ratio:rf(.55,1.5),angle:rf(0,Math.PI),step:1+Math.floor(r()*FULL_STEPS),tone:r()})),
+      trees:many(47,()=>({step:6+Math.floor(r()*4),size:rf(4.5,8.5)})),
+      bushes:many(68,()=>({step:3+Math.floor(r()*7),size:rf(3.5,7.5)})),
+      ornaments:many(24,()=>({size:rf(4,11)})),
+      pattern:many(54,()=>({size:rf(1,2.4)}))
+    };
+    cache.set(p.id,f);return f;
+  }
+  function project(lat,lon,p,cx,cy,rad){
+    const x=Math.cos(lat)*Math.sin(lon),y=Math.sin(lat),z=Math.cos(lat)*Math.cos(lon),ry=p.rotation.y||0,rx=p.rotation.x||0;
+    const x2=x*Math.cos(ry)+z*Math.sin(ry),z2=-x*Math.sin(ry)+z*Math.cos(ry),y2=y*Math.cos(rx)-z2*Math.sin(rx),z3=y*Math.sin(rx)+z2*Math.cos(rx);
+    return {x:cx+x2*rad,y:cy-y2*rad,z:z3,scale:.58+Math.max(0,z3)*.42};
+  }
+  function drawRing(ctx,cx,cy,rad,front){
+    ctx.save();ctx.translate(cx,cy+rad*.08);ctx.rotate(-.12);ctx.scale(1,.24);ctx.beginPath();ctx.ellipse(0,0,rad*1.42,rad*1.42,0,front?Math.PI:0,front?Math.PI*2:Math.PI);
+    ctx.strokeStyle=front?'#f0d59a':'#cbb68f';ctx.globalAlpha=front?.72:.42;ctx.lineWidth=front?8:10;ctx.stroke();ctx.beginPath();ctx.ellipse(0,0,rad*1.29,rad*1.29,0,front?Math.PI:0,front?Math.PI*2:Math.PI);ctx.strokeStyle='#a4a2bd';ctx.globalAlpha=front?.35:.22;ctx.lineWidth=3;ctx.stroke();ctx.restore();
+  }
+  function drawPlanet(time){
+    if(!view.classList.contains('active'))return;const rect=canvas.getBoundingClientRect();if(!rect.width||!rect.height)return;
+    const dpr=Math.min(2.5,window.devicePixelRatio||1),w=rect.width,h=rect.height,pw=Math.round(w*dpr),ph=Math.round(h*dpr);
+    if(canvas.width!==pw||canvas.height!==ph){canvas.width=pw;canvas.height=ph;}
+    const ctx=canvas.getContext('2d');ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
+    const p=current(),lev=steps(p,Date.now()),grass=owned('grass',p.cosmetics.grass).value,tree=owned('tree',p.cosmetics.tree).value,pattern=owned('pattern',p.cosmetics.pattern).value,decor=owned('decoration',p.cosmetics.decoration).value;
+    const cx=w/2,cy=h/2+5,rad=Math.min(w*.325,h*.405,166),f=features(p);
+    ctx.save();const glow=ctx.createRadialGradient(cx,cy,rad*.55,cx,cy,rad*1.55);glow.addColorStop(0,'rgba(255,215,151,.15)');glow.addColorStop(1,'rgba(255,215,151,0)');ctx.fillStyle=glow;ctx.beginPath();ctx.arc(cx,cy,rad*1.55,0,Math.PI*2);ctx.fill();ctx.restore();
+    if(decor==='rings')drawRing(ctx,cx,cy,rad,false);
+
+    ctx.save();ctx.fillStyle='rgba(3,8,24,.34)';ctx.beginPath();ctx.ellipse(cx,cy+rad*.91,rad*.77,rad*.13,0,0,Math.PI*2);ctx.fill();
+    const base=ctx.createRadialGradient(cx-rad*.36,cy-rad*.45,rad*.06,cx,cy,rad*1.08);base.addColorStop(0,'#e4d2ae');base.addColorStop(.52,'#b39b89');base.addColorStop(1,'#56546b');
+    ctx.fillStyle=base;ctx.beginPath();ctx.arc(cx,cy,rad,0,Math.PI*2);ctx.fill();
+    ctx.save();ctx.beginPath();ctx.arc(cx,cy,rad-.4,0,Math.PI*2);ctx.clip();
+    ctx.fillStyle=grass;ctx.globalAlpha=lev/FULL_STEPS*.57;ctx.fillRect(cx-rad,cy-rad,rad*2,rad*2);ctx.globalAlpha=1;
+    f.terrain.map(v=>({v,pt:project(v.lat,v.lon,p,cx,cy,rad)})).filter(a=>a.pt.z>-.025).sort((a,b)=>a.pt.z-b.pt.z).forEach(({v,pt})=>{
+      const s=v.size*rad/145*pt.scale;ctx.save();ctx.translate(pt.x,pt.y);ctx.rotate(v.angle);ctx.beginPath();ctx.ellipse(0,0,s,s*v.ratio,0,0,Math.PI*2);
+      ctx.fillStyle=v.step<=lev?grass:(v.tone>.5?'#d2bd9a':'#958b83');ctx.globalAlpha=v.step<=lev?.5:.16;ctx.fill();ctx.restore();
+    });
+    if(pattern==='contours'||pattern==='waves'){
+      ctx.save();ctx.strokeStyle='#f4e8c9';ctx.globalAlpha=.14;ctx.lineWidth=1.25;
+      for(let i=-3;i<=3;i++){ctx.beginPath();if(pattern==='contours')ctx.ellipse(cx+i*rad*.12,cy+i*rad*.035,rad*(.5+Math.abs(i)*.12),rad*(.19+Math.abs(i)*.04),-.18,0,Math.PI*2);else{ctx.moveTo(cx-rad,cy+i*rad*.14);ctx.bezierCurveTo(cx-rad*.35,cy+i*rad*.14-18,cx+rad*.25,cy+i*rad*.14+19,cx+rad,cy+i*rad*.14-3);}ctx.stroke();}ctx.restore();
+    }else if(pattern==='dots'||pattern==='stars')f.pattern.forEach(v=>{const pt=project(v.lat,v.lon,p,cx,cy,rad);if(pt.z<.08)return;ctx.save();ctx.globalAlpha=.18+pt.z*.16;ctx.fillStyle='#fff0c4';ctx.beginPath();ctx.arc(pt.x,pt.y,v.size,0,Math.PI*2);ctx.fill();ctx.restore();});
+
+    const objects=[];
+    if(lev>=3)f.bushes.forEach(v=>{if(v.step<=lev)objects.push({type:'bush',v,pt:project(v.lat,v.lon,p,cx,cy,rad)});});
+    if(lev>=6)f.trees.forEach(v=>{if(v.step<=lev)objects.push({type:'tree',v,pt:project(v.lat,v.lon,p,cx,cy,rad)});});
+    if(decor==='mountains')f.ornaments.forEach(v=>objects.push({type:'mountain',v,pt:project(v.lat,v.lon,p,cx,cy,rad)}));
+    if(decor==='flowers'&&lev>=1)f.ornaments.forEach(v=>objects.push({type:'flower',v,pt:project(v.lat,v.lon,p,cx,cy,rad)}));
+    if(decor==='pearls')f.ornaments.forEach(v=>objects.push({type:'pearl',v,pt:project(v.lat,v.lon,p,cx,cy,rad)}));
+    objects.filter(o=>o.pt.z>.04).sort((a,b)=>a.pt.z-b.pt.z).forEach(o=>{
+      const pt=o.pt,s=o.v.size*rad/145*pt.scale;ctx.save();ctx.translate(pt.x,pt.y);
+      if(o.type==='bush'){
+        ctx.fillStyle=grass;ctx.globalAlpha=.92;ctx.beginPath();ctx.ellipse(-s*.32,0,s*.58,s*.48,-.2,0,Math.PI*2);ctx.fill();ctx.beginPath();ctx.ellipse(s*.25,-s*.16,s*.58,s*.55,.25,0,Math.PI*2);ctx.fill();ctx.beginPath();ctx.ellipse(s*.45,s*.13,s*.45,s*.38,0,0,Math.PI*2);ctx.fill();
+      }else if(o.type==='tree'){
+        ctx.globalAlpha=.9;ctx.strokeStyle='#7b6047';ctx.lineWidth=Math.max(1.6,s*.2);ctx.lineCap='round';ctx.beginPath();ctx.moveTo(0,s*.45);ctx.lineTo(0,-s*.28);ctx.stroke();ctx.fillStyle=tree;
+        ctx.beginPath();ctx.arc(-s*.27,-s*.22,s*.45,0,Math.PI*2);ctx.fill();ctx.beginPath();ctx.arc(s*.25,-s*.25,s*.48,0,Math.PI*2);ctx.fill();ctx.beginPath();ctx.arc(0,-s*.55,s*.52,0,Math.PI*2);ctx.fill();
+      }else if(o.type==='mountain'){
+        ctx.fillStyle='#c9b49b';ctx.globalAlpha=.8;ctx.beginPath();ctx.moveTo(-s,s*.3);ctx.quadraticCurveTo(-s*.85,-s*.65,-s*.18,-s*.48);ctx.quadraticCurveTo(s*.42,-s*.92,s,s*.3);ctx.closePath();ctx.fill();ctx.fillStyle='#eee0bf';ctx.globalAlpha=.32;ctx.beginPath();ctx.ellipse(-s*.18,-s*.27,s*.35,s*.15,-.2,0,Math.PI*2);ctx.fill();
+      }else if(o.type==='flower'){
+        ctx.globalAlpha=.88;ctx.fillStyle='#f2d89e';for(let j=0;j<5;j++){const a=j*Math.PI*2/5;ctx.beginPath();ctx.arc(Math.cos(a)*s*.24,Math.sin(a)*s*.24,s*.23,0,Math.PI*2);ctx.fill();}ctx.fillStyle='#a77d44';ctx.beginPath();ctx.arc(0,0,s*.16,0,Math.PI*2);ctx.fill();
+      }else{const g=ctx.createRadialGradient(-s*.2,-s*.25,1,0,0,s);g.addColorStop(0,'#fff4d2');g.addColorStop(1,'#d6a86e');ctx.fillStyle=g;ctx.globalAlpha=.8;ctx.beginPath();ctx.arc(0,0,s*.48,0,Math.PI*2);ctx.fill();}
+      ctx.restore();
+    });
+    hitTargets=[];const seconds=time/1000;
+    p.residents.forEach(r=>{
+      const wobble=Math.sin(seconds*.43+r.phase)*(r.wobble||.07);
+      const pt=project(r.lat+Math.cos(seconds*.65+r.phase)*.018,r.lon+(r.speed||.07)*seconds+wobble+Math.sin(seconds*.9+r.phase)*.018,p,cx,cy,rad);
+      if(pt.z<.15)return;const bob=Math.abs(Math.sin(seconds*2.4+r.phase))*2,size=Math.max(.65,rad/145)*pt.scale;
+      drawResident(ctx,r,pt.x,pt.y-bob,size,seconds);hitTargets.push({id:r.id,x:pt.x,y:pt.y-bob,radius:17*size,z:pt.z});
+    });
+    // Если два соседа встречаются рядом, между ними вспыхивает маленькая искорка.
+    for(let i=0;i<hitTargets.length;i++)for(let j=i+1;j<hitTargets.length;j++){
+      const a=hitTargets[i],b=hitTargets[j],distance=Math.hypot(a.x-b.x,a.y-b.y);
+      if(distance<42&&distance>8){ctx.save();ctx.globalAlpha=.55;ctx.fillStyle='#ffe2a4';ctx.beginPath();ctx.arc((a.x+b.x)/2,(a.y+b.y)/2-12,2.1,0,Math.PI*2);ctx.fill();ctx.restore();}
+    }
+    ctx.restore(); // clip
+    ctx.restore(); // surface
+    ctx.save();ctx.beginPath();ctx.arc(cx,cy,rad,0,Math.PI*2);ctx.strokeStyle='rgba(255,239,201,.24)';ctx.lineWidth=1.4;ctx.stroke();
+    const shine=ctx.createRadialGradient(cx-rad*.42,cy-rad*.5,2,cx-rad*.35,cy-rad*.4,rad*.85);shine.addColorStop(0,'rgba(255,255,255,.22)');shine.addColorStop(1,'rgba(255,255,255,0)');
+    ctx.fillStyle=shine;ctx.beginPath();ctx.arc(cx,cy,rad,0,Math.PI*2);ctx.fill();ctx.restore();if(decor==='rings')drawRing(ctx,cx,cy,rad,true);
+  }
+
+  function preview(r){const c=$('#residentPreview'),ctx=c.getContext('2d');ctx.clearRect(0,0,120,120);const g=ctx.createLinearGradient(0,0,120,120);g.addColorStop(0,'#fff8df');g.addColorStop(1,'#e8e8d0');ctx.fillStyle=g;ctx.beginPath();ctx.arc(60,60,54,0,Math.PI*2);ctx.fill();drawResident(ctx,r,60,58,2.45,0);}
+  let dialogId=null,dialogPending=false;
+  function openResident(r,pending){
+    dialogId=r.id;dialogPending=pending;$('#residentDialogKicker').textContent=pending?'НОВЫЙ ЖИТЕЛЬ':'КАРТОЧКА ЖИТЕЛЯ';$('#residentDialogTitle').textContent=pending?'Кто это у нас?':(r.name||'Твой житель');
+    $('#residentPersonality').textContent=r.personality+' — '+r.personalityText;$('#residentPattern').textContent='Цвет и узор: '+r.patternName.toLowerCase()+'. Внешность сохраняется именно такой.';
+    $('#residentName').value=r.name||'';$('#residentPlanetRow').hidden=!pending;$('#residentNoSpace').hidden=true;$('#saveResidentButton').disabled=false;$('#saveResidentButton').textContent=pending?'Поселить жителя':'Сохранить имя';
+    if(pending){const select=$('#residentPlanetSelect'),available=data.planets.filter(p=>p.residents.length<MAX_RESIDENTS);select.innerHTML='';available.forEach(p=>{const o=document.createElement('option');o.value=String(p.id);o.textContent=p.name+' · '+p.residents.length+'/10';select.append(o);});if(!available.length){$('#residentNoSpace').hidden=false;$('#saveResidentButton').disabled=true;}}
+    preview(r);$('#residentDialog').showModal();setTimeout(()=>$('#residentName').focus(),80);
+  }
+  function openPending(){if(data.pendingResidents.length)openResident(data.pendingResidents[0],true);}
+  function saveResident(e){
+    e.preventDefault();const r=dialogPending?data.pendingResidents.find(x=>x.id===dialogId):data.planets.flatMap(p=>p.residents).find(x=>x.id===dialogId);
+    if(!r){$('#residentDialog').close();return;}const name=$('#residentName').value.trim();if(!name){$('#residentName').focus();return;}r.name=name;
+    let targetName='';if(dialogPending){const target=data.planets.find(p=>p.id===Number($('#residentPlanetSelect').value));if(!target||target.residents.length>=MAX_RESIDENTS){$('#residentNoSpace').hidden=false;return;}target.residents.push(r);targetName=target.name;data.pendingResidents=data.pendingResidents.filter(x=>x.id!==r.id);}
+    save();$('#residentDialog').close();renderAll();toast(dialogPending?name+' теперь живёт на '+targetName+'! 🌿':'Имя жителя сохранено.');
+  }
+  $('#residentForm').addEventListener('submit',saveResident);$('#closeResidentDialog').addEventListener('click',()=>$('#residentDialog').close());$('#openPendingResident').addEventListener('click',openPending);
+
+  canvas.addEventListener('pointerdown',e=>{pointer={x:e.clientX,y:e.clientY,lastX:e.clientX,lastY:e.clientY,moved:0};canvas.setPointerCapture(e.pointerId);e.preventDefault();});
+  canvas.addEventListener('pointermove',e=>{if(!pointer)return;const dx=e.clientX-pointer.lastX,dy=e.clientY-pointer.lastY;pointer.moved+=Math.abs(dx)+Math.abs(dy);pointer.lastX=e.clientX;pointer.lastY=e.clientY;const p=current();p.rotation.y+=dx*.008;p.rotation.x=Math.max(-1.22,Math.min(1.22,p.rotation.x+dy*.006));drawPlanet(performance.now());});
+  const pointerUp=e=>{if(!pointer)return;const moved=pointer.moved,x=e.clientX,y=e.clientY;pointer=null;if(moved<9){const rect=canvas.getBoundingClientRect(),px=x-rect.left,py=y-rect.top,target=hitTargets.slice().sort((a,b)=>b.z-a.z).find(t=>Math.hypot(t.x-px,t.y-py)<t.radius);if(target){const r=current().residents.find(v=>v.id===target.id);if(r)openResident(r,false);}}save();};
+  canvas.addEventListener('pointerup',pointerUp);canvas.addEventListener('pointercancel',pointerUp);
+  $('#focusButton').addEventListener('click',startFocus);$('#dailyPlanetReward').addEventListener('click',claimDaily);
+  $('#togglePlanetCustom').addEventListener('click',()=>{const el=$('#planetCustomize');el.hidden=!el.hidden;if(!el.hidden)renderCustom();});
+  $('#closePlanetCustom').addEventListener('click',()=>{$('#planetCustomize').hidden=true;});
+  [['planetGrassSelect','grass'],['planetTreeSelect','tree'],['planetPatternSelect','pattern'],['planetDecorSelect','decoration']].forEach(([sel,key])=>$('#'+sel).addEventListener('change',e=>{current().cosmetics[key]=e.target.value;save();drawPlanet(performance.now());}));
+
+  const meta=document.querySelector('meta[name="theme-color"]'),metaOriginal=meta?meta.content:'#344900';
+  document.querySelectorAll('.nav-item').forEach(button=>button.addEventListener('click',()=>{
+    const on=button.dataset.view==='concentrationView';document.body.classList.toggle('planet-mode',on);
+    if(meta)meta.content=on?'#172342':(document.querySelector('[data-view="breathView"].active')?'#0d2616':metaOriginal);
+    if(on){renderAll();updateTimer();}
+  }));
+  function updateTimer(){const p=running();if(p&&totalMs(p,Date.now())>=NEW_WORLD_TIME){unlockPlanet(p);return;}if(view.classList.contains('active')){renderDashboard();renderTabs();drawPlanet(performance.now());}}
+  function animate(now){if(!document.hidden&&view.classList.contains('active'))drawPlanet(now);requestAnimationFrame(animate);}
+  requestAnimationFrame(animate);setInterval(updateTimer,1000);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)updateTimer();});
+  window.addEventListener('resize',()=>drawPlanet(performance.now()));
+  const activeAtLoad=running();if(activeAtLoad&&totalMs(activeAtLoad,Date.now())>=NEW_WORLD_TIME)unlockPlanet(activeAtLoad);
+  renderAll();
+})();

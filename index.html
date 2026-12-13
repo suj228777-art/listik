@@ -118,6 +118,55 @@
         <p class="local-note">Листик — маленькая программа внутри приложения: он подбирает ответ по смыслу сообщения, помнит только твоё имя и ничего не отправляет в интернет. Переписка остаётся на этом устройстве.</p>
       </section>
 
+
+      <section id="concentrationView" class="view concentration-view" aria-labelledby="concentrationTitle">
+        <div class="planet-page-heading">
+          <p class="eyebrow">ТИШЕ. ГЛУБЖЕ. ПО СВОЕМУ ТЕМПУ.</p>
+          <h1 id="concentrationTitle">Твоя маленькая вселенная</h1>
+          <p>Уделяй время себе — и смотри, как постепенно оживает твоя планета.</p>
+        </div>
+        <div class="planet-tabs" id="planetTabs" aria-label="Твои планеты"></div>
+        <section class="planet-space" aria-label="Вращающаяся планета">
+          <div class="planet-space-top"><span class="planet-world-label" id="planetWorldLabel">МИР 1</span><span class="planet-world-status" id="planetWorldStatus">пока безжизненный</span></div>
+          <div class="planet-scene"><canvas id="planetCanvas" width="720" height="500" aria-label="Планета. Проведи пальцем или мышью, чтобы повернуть её."></canvas></div>
+          <div class="planet-space-hint"><span>✦</span> Проведи по планете, чтобы повернуть её <span>✦</span></div>
+        </section>
+        <section class="planet-focus-card">
+          <div class="planet-focus-heading">
+            <div><p class="planet-mini-label">ВРЕМЯ, КОТОРОЕ ТЫ ПОДАРИЛ ЭТОМУ МИРУ</p><div class="planet-time" id="focusTimer">00:00:00</div><p class="planet-session-time" id="focusSessionTimer">Сессия ещё не началась</p></div>
+            <div class="planet-focus-orbit" aria-hidden="true"><span>✦</span><i></i></div>
+          </div>
+          <div class="planet-progress-track"><div class="planet-progress-fill" id="focusProgress"></div></div>
+          <div class="planet-progress-copy"><span id="planetGrowthCount">0 из 9 этапов</span><span id="focusNext">Первый росток через 20:00</span></div>
+          <p class="planet-focus-status" id="focusStatus">Пока это тихая каменистая планета. Первый росток появится после 20 минут концентрации.</p>
+          <button type="button" class="planet-focus-button" id="focusButton">✦ Начать концентрироваться</button>
+          <p class="planet-focus-footnote">Время сохраняется, даже если закрыть приложение. Концентрацию можно закончить в любой момент.</p>
+          <div class="planet-focus-summary" id="focusSummary" hidden aria-live="polite"></div>
+        </section>
+        <div class="planet-tools-row">
+          <button type="button" class="planet-tool-button" id="togglePlanetCustom">⚙ Настроить планету</button>
+          <button type="button" class="planet-tool-button" id="dailyPlanetReward">🎁 Забрать сюрприз</button>
+        </div>
+        <p class="planet-reward-note" id="dailyPlanetRewardNote">Каждый день здесь появляется новый маленький подарок для твоей вселенной.</p>
+        <section class="planet-customize" id="planetCustomize" hidden>
+          <div class="planet-section-title"><div><p class="planet-mini-label">ТВОЙ МИР — ТВОИ ПРАВИЛА</p><h2>Настроить планету</h2></div><button type="button" class="planet-close-small" id="closePlanetCustom" aria-label="Закрыть настройки">×</button></div>
+          <div class="planet-custom-grid">
+            <label>Цвет травы<select id="planetGrassSelect"></select></label>
+            <label>Цвет деревьев<select id="planetTreeSelect"></select></label>
+            <label>Узор поверхности<select id="planetPatternSelect"></select></label>
+            <label>Украшения<select id="planetDecorSelect"></select></label>
+          </div>
+          <p class="planet-custom-hint">Новые оттенки, узоры и украшения открываются в ежедневных сюрпризах. У каждой планеты свои настройки.</p>
+        </section>
+        <section class="planet-residents-section">
+          <div class="planet-section-title"><div><p class="planet-mini-label">МАЛЕНЬКИЕ СОСЕДИ</p><h2>Жители <span id="residentCount" class="planet-count">0/10</span></h2></div><span class="planet-resident-caption">Они любят гулять и знакомиться</span></div>
+          <div class="resident-reward-banner" id="residentRewardBanner" hidden>
+            <span class="resident-reward-icon">✿</span><div><strong>К тебе спешит новый житель!</strong><small id="residentRewardText">Выбери ему планету и придумай имя.</small></div><button type="button" id="openPendingResident">Познакомиться</button>
+          </div>
+          <div class="planet-resident-list" id="planetResidentList"><div class="planet-residents-empty">Пока здесь никого нет. Жители появятся в награду за серию выполненных дней.</div></div>
+        </section>
+        <div class="planet-toast" id="planetToast" role="status" aria-live="polite"></div>
+      </section>
       <section id="breathView" class="view breath-view" aria-labelledby="breathTitle">
         <h1 id="breathTitle" class="sr-only">Дыхание</h1>
         <div id="breathPanel" class="breath-panel">
@@ -152,6 +201,7 @@
       <button class="nav-item active" data-view="homeView"><span>⌂</span><small>Сегодня</small></button>
       <button class="nav-item" data-view="chatView"><span>♡</span><small>Чат</small></button>
       <button class="nav-item" data-view="breathView"><span>❋</span><small>Дыхание</small></button>
+      <button class="nav-item" data-view="concentrationView"><span>✧</span><small>Концентрация</small></button>
     </nav>
   </div>
 
@@ -169,9 +219,21 @@
     <button id="copyTask">▢　Скопировать текст</button>
     <button id="deleteTask" class="delete-action">⌫　Удалить задачу</button>
   </div>
+
+  <dialog id="residentDialog" class="planet-dialog">
+    <form id="residentForm" method="dialog">
+      <div class="planet-dialog-top"><div><p class="planet-mini-label" id="residentDialogKicker">НОВЫЙ ЖИТЕЛЬ</p><h2 id="residentDialogTitle">Кто это у нас?</h2></div><button type="button" class="planet-close-small" id="closeResidentDialog" aria-label="Закрыть">×</button></div>
+      <div class="resident-profile"><canvas id="residentPreview" width="120" height="120" aria-hidden="true"></canvas><div><p class="resident-personality" id="residentPersonality"></p><p class="resident-pattern" id="residentPattern"></p></div></div>
+      <label class="resident-name-label">Как его зовут?<input id="residentName" maxlength="24" placeholder="Придумай имя…" autocomplete="off" required></label>
+      <label id="residentPlanetRow" class="resident-planet-label">На какой планете он будет жить?<select id="residentPlanetSelect"></select></label>
+      <p class="resident-no-space" id="residentNoSpace" hidden>На всех планетах уже по 10 жителей. Когда откроешь новый мир, сможешь поселить его там.</p>
+      <button type="submit" class="planet-focus-button" id="saveResidentButton">Поселить жителя</button>
+    </form>
+  </dialog>
   <script src="./reminders.js"></script>
   <script src="./chat.js"></script>
   <script src="./app.js"></script>
   <script src="./breath.js"></script>
+  <script src="./planet.js"></script>
 </body>
 </html>

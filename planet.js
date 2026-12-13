@@ -192,9 +192,11 @@
     else summary='Спасибо за время, подаренное '+name+'.';
     renderAll();$('#focusSummary').textContent=summary;$('#focusSummary').hidden=false;
   }
-  async function showFocusNotice(){
+  async function showFocusNotice(reason){
     if(!('Notification' in window)||Notification.permission!=='granted')return;
-    const message='Ты переключился на другую вкладку Listik. Таймер поставлен на паузу — возвращайся, когда будешь готов. 🌱';
+    const message=reason==='tab'
+      ?'Ты переключился на другую вкладку Listik. Таймер поставлен на паузу — возвращайся, когда будешь готов. 🌱'
+      :'Listik закрывается. Концентрация поставлена на паузу, а время сохранено. 🌱';
     try{
       const registration=await navigator.serviceWorker.ready;
       await registration.showNotification('Пауза в концентрации', {
@@ -229,7 +231,7 @@
       ?'Таймер остановлен: ты перешёл в другую вкладку. Накопленное время сохранено.'
       :'Таймер остановлен, потому что приложение ушло в фон. Всё накопленное время сохранено.';
     toast('Концентрация на паузе. Прогресс сохранён. 🌙');
-    if(notify)showFocusNotice();
+    if(notify)showFocusNotice(reason);
     return true;
   }
   function startFocus(){const active=running(),p=current();if(active){if(active.id===p.id)finishFocus();else toast('Сначала заверши концентрацию на другой планете.');return;}if(p.nextUnlocked){toast('Этот мир уже подарил новую планету. Выбери её, чтобы начать новую историю. ✨');return;}p.activeSince=Date.now();p.wasPaused=false;$('#focusSummary').hidden=true;save();renderAll();toast('Концентрация началась. Пусть мир растёт в своём темпе. 🌱');}
@@ -724,7 +726,7 @@
   document.addEventListener('visibilitychange',()=>{
     if(!document.hidden)updateTimer();
   });
-  window.addEventListener('pagehide',save);
+  window.addEventListener('pagehide',()=>{if(running())pauseFocus('app',true);else save();});
   window.addEventListener('resize',()=>drawPlanet(performance.now()));
   const activeAtLoad=running();if(activeAtLoad&&totalMs(activeAtLoad,Date.now())>=NEW_WORLD_TIME)unlockPlanet(activeAtLoad);
   renderAll();

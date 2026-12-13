@@ -2,6 +2,7 @@
   "name": "Листик — маленькие шаги",
   "short_name": "Листик",
   "description": "Ежедневные задачи и поддержка от Листика",
+  "id": "./",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
@@ -9,6 +10,6 @@
   "theme_color": "#344900",
   "icons": [
     {"src":"./assets/icon.svg","sizes":"any","type":"image/svg+xml","purpose":"any maskable"},
-    {"src":"./assets/apple-touch-icon.png","sizes":"180x180","type":"image/png","purpose":"any"}
+    {"src":"./apple-touch-icon.png?v=3","sizes":"180x180","type":"image/png","purpose":"any"}
   ]
 }

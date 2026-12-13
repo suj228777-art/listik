@@ -1,10 +1,10 @@
-const CACHE = 'listik-cache-v10';
-const FILES = ['./', './index.html', './styles.css', './app.js', './reminders.js', './chat.js', './breath.js', './planet.js', './backup.js', './extra.css', './manifest.webmanifest', './assets/mascot.svg', './assets/icon.svg', './assets/apple-touch-icon.png'];
+const CACHE = 'listik-cache-v11';
+const FILES = ['./', './index.html', './styles.css', './app.js', './reminders.js', './chat.js', './breath.js', './planet.js', './backup.js', './extra.css', './manifest.webmanifest', './assets/mascot.svg', './assets/icon.svg', './assets/apple-touch-icon.png', './apple-touch-icon.png'];
 
-self.addEventListener('install', (e) => e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES))));
+self.addEventListener('install', (e) => e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting())));
 
 self.addEventListener('activate', (e) =>
-  e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))),
+  e.waitUntil(Promise.all([caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k)))), self.clients.claim()])),
 );
 
 self.addEventListener('fetch', (e) => {

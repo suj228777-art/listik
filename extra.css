@@ -159,3 +159,35 @@ body.planet-mode .planet-page-heading>p:last-child{color:#b4c0d8}
 .resident-no-space[hidden]{display:none}
 @media(max-width:390px){.planet-time{font-size:33px}.planet-focus-card{padding:17px 15px}.planet-tools-row{flex-direction:column}.planet-tool-button{width:100%}.planet-tab{min-width:76px}}
 @media(prefers-reduced-motion:reduce){.planet-progress-fill,.planet-toast,.planet-customize{transition:none!important;animation:none!important}}
+
+/* ===== Резервное копирование данных ===== */
+.backup-card{margin:28px 0 25px;padding:19px;border:1px solid #dedecb;border-radius:22px;background:linear-gradient(145deg,#fffef7,#eeefda);box-shadow:0 7px 22px rgba(48,57,15,.055)}
+.backup-heading{display:flex;align-items:center;gap:11px}
+.backup-symbol{width:39px;height:39px;display:grid;place-items:center;flex:none;border-radius:14px;background:#e4e9cf;color:#65752b;font-size:27px;font-weight:900}
+.backup-heading .eyebrow{margin-bottom:3px}
+.backup-heading h2{margin:0;color:#344900;font-size:20px;letter-spacing:-.4px}
+.backup-description{margin:12px 0 14px;color:#77775c;font-size:11px;line-height:1.55}
+.backup-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.backup-actions button{min-width:0;border:0;border-radius:13px;padding:12px 9px;font:900 11px 'Nunito',system-ui;cursor:pointer}
+.backup-export-button{background:#344900;color:#fff8df}
+.backup-import-button{background:#e2e6cd;color:#52621b;border:1px solid #d5dbb8!important}
+.backup-actions button:active,.backup-dialog-actions button:active{transform:scale(.985)}
+.backup-status{min-height:0;margin:8px 2px 0;color:#65752b;font-size:10px;font-weight:800;line-height:1.4}
+.backup-status:empty{display:none}
+.backup-footnote{margin:9px 2px 0;color:#99977b;font-size:9px;line-height:1.45}
+.backup-import-dialog{width:min(440px,calc(100% - 28px));border:1px solid #e3e1cb;border-radius:23px;padding:21px;background:#fbfaef;color:#344900;box-shadow:0 20px 70px #1e290c50}
+.backup-import-dialog::backdrop{background:#1b240c80;backdrop-filter:blur(3px)}
+.backup-dialog-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.backup-dialog-heading h2{margin:0;font-size:22px;line-height:1.15;letter-spacing:-.6px}
+.backup-dialog-heading .eyebrow{margin-bottom:6px}
+.backup-import-warning{margin:13px 0;padding:12px;border-radius:13px;background:#f4ead8;color:#8b5a3e;font-size:11px;line-height:1.5}
+.backup-preview{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.backup-preview-item{padding:10px;border:1px solid #e6e3d0;border-radius:12px;background:#fffef8}
+.backup-preview-item strong{display:block;color:#344900;font-size:17px;font-variant-numeric:tabular-nums}
+.backup-preview-item span{display:block;margin-top:2px;color:#85836a;font-size:9px;font-weight:800}
+.backup-dialog-actions{display:flex;gap:8px;margin-top:16px}
+.backup-dialog-actions button{flex:1;border:0;border-radius:13px;padding:12px 8px;font:900 11px 'Nunito',system-ui;cursor:pointer}
+.backup-cancel-button{background:#e9e8d8;color:#58612d}
+.backup-confirm-button{background:#344900;color:#fff8df}
+.backup-confirm-button:disabled{opacity:.55;cursor:wait}
+@media(max-width:390px){.backup-card{padding:16px}.backup-actions{grid-template-columns:1fr}.backup-dialog-actions{flex-direction:column}}

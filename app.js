@@ -3,14 +3,31 @@
   const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; };
   const dateDiff = (a,b) => Math.round((new Date(b+'T12:00:00')-new Date(a+'T12:00:00'))/86400000);
   const storageKey = 'listik-pwa-v1';
+  const safeStorageKey = storageKey + '-safe';
   let state;
   try { state = JSON.parse(localStorage.getItem(storageKey)) || null; } catch { state = null; }
+  if(!state){try{state=JSON.parse(localStorage.getItem(safeStorageKey))||null;}catch{state=null;}}
   if (!state) state = {tasks:[], streak:0, lastDate:today(), sealedDate:null, streakSeriesIndex:0, streakSeriesMilestones:[]};
   delete state.chat;
   localStorage.removeItem('listik-brain-v1');
   if (!Number.isInteger(state.streakSeriesIndex)) state.streakSeriesIndex=0;
   if (!Array.isArray(state.streakSeriesMilestones)) state.streakSeriesMilestones=[];
-  function save(){ localStorage.setItem(storageKey, JSON.stringify(state)); if(window.listikSync) window.listikSync(); }
+  function save(){
+    const serialized=JSON.stringify(state);
+    try{
+      localStorage.setItem(storageKey,serialized);
+      if(localStorage.getItem(storageKey)!==serialized)throw new Error('Основная запись задач не прошла проверку.');
+      localStorage.setItem(safeStorageKey,serialized);
+      if(localStorage.getItem(safeStorageKey)!==serialized)throw new Error('Резервная запись задач не прошла проверку.');
+      if(window.listikSync)window.listikSync();
+      return true;
+    }catch(error){
+      console.error('[Listik tasks storage]',error);
+      const status=document.querySelector('#backupStatus');
+      if(status){status.textContent='Не удалось сохранить задачи. Проверь свободное место на устройстве.';status.classList.add('error');}
+      return false;
+    }
+  }
   function rollover(){
     const now=today(), gap=state.lastDate ? dateDiff(state.lastDate,now) : 0;
     if(gap>0){

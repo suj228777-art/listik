@@ -173,7 +173,13 @@
     clearTimeout(finishTimer); cancelAnimationFrame(rafId); unlock();
     run = null; say(msg); refreshButtons(); syncWheels(); settle();
   }
-  function finish() { chime(); end('спасибо'); }
+  function finish() {
+    if (!run) return;
+    chime();
+    // Награда выдаётся только после естественного завершения таймера.
+    document.dispatchEvent(new CustomEvent('listik:breath-completed', { detail: { durationMs: run.total } }));
+    end('спасибо');
+  }
 
   mainBtn.addEventListener('click', () => { if (!run) start(); else if (run.state === 'run') pause(); else arm(); });
   stopBtn.addEventListener('click', () => end('дыши'));

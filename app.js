@@ -115,12 +115,8 @@
     state.streak=state.sealedDate===dateBefore(today())?state.streak+1:(state.sealedDate===today()?state.streak:state.streak+1);
     // If a day was missed, rollover() has already reset the streak.
     state.sealedDate=today();state.lastDate=today();save();
-    const firstSeries=(state.streakSeriesIndex||0)===0;
-    const residentMilestone=firstSeries ? (state.streak===1 || (state.streak>=5 && state.streak%5===0)) : (state.streak>=5 && state.streak%5===0);
-    if(residentMilestone && !state.streakSeriesMilestones.includes(state.streak)){
-      state.streakSeriesMilestones.push(state.streak); save();
-      document.dispatchEvent(new CustomEvent('listik:resident-reward',{detail:{streak:state.streak,series:state.streakSeriesIndex||0}}));
-    }
+    // Каждый подтверждённый день выполнения списка приносит одного жителя.
+    document.dispatchEvent(new CustomEvent('listik:task-day-completed',{detail:{streak:state.streak}}));
     setProgress(1); // листик взлетает вверх, полоса заполняется
     const panel=$('#ignitePanel'),flash=$('#lightFlash');
     setTimeout(()=>{flash.classList.remove('go');void flash.offsetWidth;flash.classList.add('go');},300);

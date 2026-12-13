@@ -2,7 +2,7 @@
   'use strict';
   const $ = s => document.querySelector(s);
   const STORE = 'listik-worlds-v1';
-  const STEP = 1200000, FULL_STEPS = 9, FULL_TIME = STEP * FULL_STEPS;
+  const FULL_STEPS = 9, FULL_TIME = 14 * 60 * 60 * 1000, STEP = FULL_TIME / FULL_STEPS;
   const NEW_WORLD_TIME = FULL_TIME + 3600000, MAX_RESIDENTS = 10;
   const canvas = $('#planetCanvas'), view = $('#concentrationView');
   if (!canvas || !view) return;
@@ -61,10 +61,14 @@
   function newPlanet(n){return {id:n,name:'Планета '+n,seed:Math.floor(Math.random()*0x7fffffff),focusMs:0,activeSince:null,nextUnlocked:false,rotation:{x:-.18,y:rand(-.4,.4)},cosmetics:{grass:'grass-default',tree:'tree-default',pattern:'pattern-default',decoration:'decoration-default'},residents:[]};}
   function load(){
     let saved=null;try{saved=JSON.parse(localStorage.getItem(STORE));}catch{}
-    const d={planets:[newPlanet(1)],currentId:1,nextId:2,inventory:JSON.parse(JSON.stringify(DEFAULTS)),dailyRewardDate:null,lastReward:null,pendingResidents:[]};
+    const d={planets:[newPlanet(1)],currentId:1,nextId:2,inventory:JSON.parse(JSON.stringify(DEFAULTS)),dailyRewardDate:null,dailyTaskResidentDate:null,dailyBreathResidentDate:null,lastReward:null,pendingResidents:[],growthVersion:1};
     if(saved&&typeof saved==='object')Object.assign(d,saved);
     if(!Array.isArray(d.planets))d.planets=[];if(!d.planets.length)d.planets.push(newPlanet(1));
     if(!Array.isArray(d.pendingResidents))d.pendingResidents=[];
+    // Сохраняем уже заработанную долю роста при переходе с прежних 3 часов на 14.
+    const growthVersion=Number(d.growthVersion)||1;
+    if(growthVersion<2)d.planets.forEach(p=>{p.focusMs=Math.round(Math.max(0,Number(p.focusMs)||0)*(FULL_TIME/(3*60*60*1000)));});
+    d.growthVersion=2;
     d.inventory=d.inventory||{};Object.keys(DEFAULTS).forEach(k=>{if(!Array.isArray(d.inventory[k])||!d.inventory[k].length)d.inventory[k]=DEFAULTS[k].slice();});
     d.planets.forEach(p=>{p.focusMs=Math.max(0,Number(p.focusMs)||0);p.activeSince=Number(p.activeSince)||null;p.nextUnlocked=!!p.nextUnlocked;p.residents=Array.isArray(p.residents)?p.residents:[];p.residents.forEach(ensureResidentEyeColor);p.rotation=Object.assign({x:-.18,y:0},p.rotation||{});p.cosmetics=Object.assign({grass:'grass-default',tree:'tree-default',pattern:'pattern-default',decoration:'decoration-default'},p.cosmetics||{});if(!p.seed)p.seed=Math.floor(Math.random()*0x7fffffff);});
     d.pendingResidents.forEach(ensureResidentEyeColor);
@@ -83,7 +87,7 @@
   let toastTimer=0;
   function toast(message){const el=$('#planetToast');el.textContent=message;el.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove('show'),3200);}
   function status(n,p){if(!n)return 'пока безжизненный';if(n<3)return 'первые ростки появились';if(n<6)return 'трава и кустики';if(n<9)return 'подрастают деревья';return p.nextUnlocked?'открыл новый мир':'полностью озеленён';}
-  function statusText(n){if(!n)return 'Пока это тихая каменистая планета. Первый росток появится после 20 минут концентрации.';if(n<3)return 'На планете появились первые травинки. Каждый следующий отрезок времени добавляет жизни.';if(n<6)return 'Трава уже заметна, а среди неё пробиваются первые кустарники.';if(n<9)return 'Теперь здесь растут деревья. Ещё немного — и планета станет полностью зелёной.';return 'Планета полностью озеленилась! Проведи здесь ещё час концентрации, чтобы открыть новый пустой мир.';}
+  function statusText(n){if(!n)return 'Пока это тихая каменистая планета. Первый росток появится примерно через 1 час 33 минуты концентрации.';if(n<3)return 'На планете появились первые травинки. Каждый следующий отрезок времени добавляет жизни.';if(n<6)return 'Трава уже заметна, а среди неё пробиваются первые кустарники.';if(n<9)return 'Теперь здесь растут деревья. Ещё немного — и планета станет полностью зелёной.';return 'Планета полностью озеленилась! Проведи здесь ещё час концентрации, чтобы открыть новый пустой мир.';}
   function renderTabs(){const host=$('#planetTabs');host.innerHTML='';const active=running();data.planets.forEach(p=>{const b=document.createElement('button');b.type='button';b.className='planet-tab'+(p.id===data.currentId?' active':'');b.disabled=!!active&&active.id!==p.id;const t=document.createElement('strong');t.textContent=p.name;const s=document.createElement('small');s.textContent=steps(p,Date.now())+'/9 · '+p.residents.length+' жителей';b.append(t,s);b.addEventListener('click',()=>selectPlanet(p.id));host.append(b);});}
   function selectPlanet(pid){const active=running();if(active&&active.id!==pid){toast('Сначала закончи текущую концентрацию — планета подождёт. 🌙');return;}data.currentId=pid;save();$('#focusSummary').hidden=true;renderAll();}
   function renderDashboard(){
@@ -102,7 +106,7 @@
   function renderCustom(){const p=current();fillSelect($('#planetGrassSelect'),data.inventory.grass,p.cosmetics.grass);fillSelect($('#planetTreeSelect'),data.inventory.tree,p.cosmetics.tree);fillSelect($('#planetPatternSelect'),data.inventory.pattern,p.cosmetics.pattern);fillSelect($('#planetDecorSelect'),data.inventory.decoration,p.cosmetics.decoration);}
   function renderResidents(){
     const p=current(),host=$('#planetResidentList');host.innerHTML='';
-    if(!p.residents.length){const e=document.createElement('div');e.className='planet-residents-empty';e.textContent='Пока здесь никого нет. Жители появятся в награду за серию выполненных дней.';host.append(e);}
+    if(!p.residents.length){const e=document.createElement('div');e.className='planet-residents-empty';e.textContent='Пока здесь никого нет. Жители приходят за выполненные задания и завершённые дыхательные практики.';host.append(e);}
     else p.residents.forEach(r=>{const b=document.createElement('button');b.type='button';b.className='resident-chip';const face=document.createElement('span');face.className='resident-chip-face';face.style.setProperty('--resident-color',r.color||'#9bb875');const name=document.createElement('span');name.textContent=r.name||'Безымянный';b.append(face,name);b.addEventListener('click',()=>openResident(r,false));host.append(b);});
     $('#residentRewardBanner').hidden=!data.pendingResidents.length;if(data.pendingResidents.length)$('#residentRewardText').textContent=data.pendingResidents.length===1?'Выбери ему планету и придумай имя.':'Тебя ждут '+data.pendingResidents.length+' новых жителей.';
     $('#residentCount').textContent=p.residents.length+'/'+MAX_RESIDENTS;
@@ -136,7 +140,16 @@
     const bodyColor=hsl(hue,saturation,lightness),eyeColor=eyeColorForLightness(lightness);
     for(let i=0;i<9;i++)marks.push({x:rand(-5.4,5.4),y:rand(-5.8,5.8),r:rand(.7,1.7),a:rand(0,Math.PI*2)});
     return {id:makeId('resident'),name:'',color:bodyColor,eyeColor,patternColor:hsl(other,rand(45,80),rand(33,72)),shape:pick(SHAPES),pattern:pattern[0],patternName:pattern[1],patternMarks:marks,personality:personality[0],personalityText:personality[1],lat:rand(-.48,.48),lon:rand(-Math.PI,Math.PI),phase:rand(0,Math.PI*2),wobble:rand(.04,.12),speed:rand(-.12,.12),scale:rand(.86,1.14)};}
-  document.addEventListener('listik:resident-reward',e=>{data.pendingResidents.push(makeResident());save();renderResidents();const n=e.detail&&e.detail.streak||1;toast('Награда за '+n+' '+plural(n,['день','дня','дней'])+' серии — новый житель! ✿');});
+  function awardDailyResident(dateField,message){
+    if(data[dateField]===today())return false;
+    data[dateField]=today();
+    data.pendingResidents.push(makeResident());
+    save();renderResidents();
+    toast(message+' — новый житель ждёт своего имени! ✿');
+    return true;
+  }
+  document.addEventListener('listik:task-day-completed',()=>awardDailyResident('dailyTaskResidentDate','За выполненные задания на сегодня'));
+  document.addEventListener('listik:breath-completed',()=>awardDailyResident('dailyBreathResidentDate','За завершённую дыхательную практику'));
 
   function drawResident(ctx,r,x,y,scale,time){
     const s=scale*(r.scale||1),bob=Math.sin(time*4.2+r.phase)*1.5*s,leg=Math.sin(time*8+r.phase)*2.4*s;

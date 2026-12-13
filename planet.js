@@ -136,10 +136,17 @@
     else ctx.ellipse(0,0,9.1,9.1,0,0,Math.PI*2);
     ctx.fillStyle=r.color;ctx.fill();ctx.strokeStyle='#54433b';ctx.lineWidth=1.05;ctx.stroke();ctx.clip();
     ctx.globalAlpha=.68;ctx.strokeStyle=r.patternColor;ctx.fillStyle=r.patternColor;ctx.lineWidth=1.5;const marks=r.patternMarks||[];
-    if(r.pattern==='stripes'){for(let i=-1;i<=1;i++){ctx.beginPath();ctx.moveTo(-11,i*5+1);ctx.bezierCurveTo(-4,i*5-3,3,i*5+4,11,i*5);ctx.stroke();}}
-    else if(r.pattern==='swirl'){ctx.beginPath();ctx.arc(1,2,4.3,.25,Math.PI*1.75);ctx.stroke();}
-    else if(r.pattern==='patches'){ctx.beginPath();ctx.ellipse(-4.5,-2,3,2.2,-.4,0,Math.PI*2);ctx.fill();ctx.beginPath();ctx.ellipse(5,5,2.4,2,.5,0,Math.PI*2);ctx.fill();}
-    else marks.forEach(m=>{ctx.beginPath();ctx.ellipse(m.x,m.y,m.r,m.r*.72,m.a,0,Math.PI*2);ctx.fill();});
+    if(r.pattern==='stripes'){
+      marks.slice(0,5).forEach(m=>{ctx.beginPath();ctx.moveTo(-11,m.y);ctx.bezierCurveTo(-5,m.y+m.a*1.8,4,m.y-m.a*1.4,11,m.y+Math.sin(m.a)*2);ctx.stroke();});
+    }else if(r.pattern==='swirl'){
+      marks.slice(0,4).forEach(m=>{ctx.beginPath();ctx.arc(m.x,m.y,1.2+m.r*1.15,m.a,m.a+Math.PI*(1.15+m.r*.35));ctx.stroke();});
+    }else if(r.pattern==='patches'){
+      marks.slice(0,4).forEach(m=>{ctx.beginPath();ctx.ellipse(m.x,m.y,1.8+m.r*1.2,1.4+m.r*.8,m.a,0,Math.PI*2);ctx.fill();});
+    }else if(r.pattern==='stardust'){
+      marks.forEach(m=>{ctx.save();ctx.translate(m.x,m.y);ctx.rotate(m.a);ctx.beginPath();ctx.moveTo(0,-m.r*1.7);ctx.quadraticCurveTo(m.r*.35,-m.r*.35,m.r*1.5,0);ctx.quadraticCurveTo(m.r*.35,m.r*.35,0,m.r*1.7);ctx.quadraticCurveTo(-m.r*.35,m.r*.35,-m.r*1.5,0);ctx.quadraticCurveTo(-m.r*.35,-m.r*.35,0,-m.r*1.7);ctx.fill();ctx.restore();});
+    }else{
+      marks.forEach(m=>{ctx.beginPath();ctx.ellipse(m.x,m.y,m.r,m.r*.72,m.a,0,Math.PI*2);ctx.fill();});
+    }
     ctx.restore();
     // Глаза всегда контрастные, даже если тело почти чёрное.
     ctx.fillStyle='#fff9e9';ctx.strokeStyle='#493a35';ctx.lineWidth=.85;ctx.beginPath();ctx.ellipse(-3.55,-1.7,2.35,3.05,-.08,0,Math.PI*2);ctx.fill();ctx.stroke();

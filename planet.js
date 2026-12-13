@@ -110,7 +110,7 @@
   const shortTime=ms=>{const t=Math.max(0,Math.ceil(ms/1000)),m=Math.floor(t/60),s=t%60,h=Math.floor(m/60);return h?h+' ч '+String(m%60).padStart(2,'0')+' мин':String(m).padStart(2,'0')+':'+String(s).padStart(2,'0');};
   const plural=(n,f)=>{const a=n%10,b=n%100;return b>=11&&b<=14?f[2]:a===1?f[0]:a>=2&&a<=4?f[1]:f[2];};
 
-  function newPlanet(n){return {id:n,name:'Планета '+n,seed:Math.floor(Math.random()*0x7fffffff),focusMs:0,activeSince:null,nextUnlocked:false,rotation:{x:-.18,y:rand(-.4,.4)},cosmetics:{grass:'grass-default',tree:'tree-default',sand:'sand-default',water:'water-default',pattern:'pattern-default',decoration:'decoration-default'},residents:[]};}
+  function newPlanet(n){return {id:n,name:'Планета '+n,seed:Math.floor(Math.random()*0x7fffffff),focusMs:0,activeSince:null,nextUnlocked:false,wasPaused:false,rotation:{x:-.18,y:rand(-.4,.4)},cosmetics:{grass:'grass-default',tree:'tree-default',sand:'sand-default',water:'water-default',pattern:'pattern-default',decoration:'decoration-default'},residents:[]};}
   function load(){
     let saved=null;try{saved=JSON.parse(localStorage.getItem(STORE));}catch{}
     const d={planets:[newPlanet(1)],currentId:1,nextId:2,inventory:JSON.parse(JSON.stringify(DEFAULTS)),dailyRewardDate:null,dailyTaskResidentDate:null,dailyBreathResidentDate:null,lastReward:null,pendingResidents:[],growthVersion:1};
@@ -136,7 +136,7 @@
     d.growthVersion=2;
     d.inventory=d.inventory||{};Object.keys(DEFAULTS).forEach(k=>{if(!Array.isArray(d.inventory[k])||!d.inventory[k].length)d.inventory[k]=DEFAULTS[k].slice();});
     ['grass','tree','sand','water'].forEach(type=>d.inventory[type].forEach((entry,index)=>{entry.value=safePaletteValue(type,stableIndex(entry.id||entry.name||index));}));
-    d.planets.forEach(p=>{p.focusMs=Math.max(0,Number(p.focusMs)||0);p.activeSince=Number(p.activeSince)||null;p.nextUnlocked=!!p.nextUnlocked;p.residents=Array.isArray(p.residents)?p.residents:[];p.residents.forEach(ensureResidentProfile);p.rotation=Object.assign({x:-.18,y:0},p.rotation||{});p.cosmetics=Object.assign({grass:'grass-default',tree:'tree-default',sand:'sand-default',water:'water-default',pattern:'pattern-default',decoration:'decoration-default'},p.cosmetics||{});if(!p.seed)p.seed=Math.floor(Math.random()*0x7fffffff);});
+    d.planets.forEach(p=>{p.focusMs=Math.max(0,Number(p.focusMs)||0);p.activeSince=Number(p.activeSince)||null;p.nextUnlocked=!!p.nextUnlocked;p.wasPaused=!!p.wasPaused;p.residents=Array.isArray(p.residents)?p.residents:[];p.residents.forEach(ensureResidentProfile);p.rotation=Object.assign({x:-.18,y:0},p.rotation||{});p.cosmetics=Object.assign({grass:'grass-default',tree:'tree-default',sand:'sand-default',water:'water-default',pattern:'pattern-default',decoration:'decoration-default'},p.cosmetics||{});if(!p.seed)p.seed=Math.floor(Math.random()*0x7fffffff);});
     d.pendingResidents.forEach(ensureResidentProfile);
     if(!d.planets.some(p=>p.id===d.currentId))d.currentId=d.planets[0].id;
     d.nextId=Math.max(Number(d.nextId)||1,...d.planets.map(p=>(Number(p.id)||0)+1));
@@ -159,13 +159,13 @@
   function renderDashboard(){
     const p=current(),now=Date.now(),ms=totalMs(p,now),n=steps(p,now),on=!!p.activeSince;
     $('#planetWorldLabel').textContent='МИР '+p.id;$('#planetWorldStatus').textContent=status(n,p);$('#focusTimer').textContent=fmt(ms);
-    $('#focusSessionTimer').textContent=on?'Эта сессия: '+fmt(now-p.activeSince):'Сессия не запущена';
+    $('#focusSessionTimer').textContent=on?'Эта сессия: '+fmt(now-p.activeSince):(p.wasPaused?'Пауза · время сохранено, можно продолжить':'Сессия не запущена');
     $('#planetGrowthCount').textContent=n+' из 9 этапов';$('#focusProgress').style.width=Math.min(100,ms/FULL_TIME*100)+'%';
     if(n<FULL_STEPS)$('#focusNext').textContent='До роста: '+shortTime(STEP-(ms%STEP));
     else if(!p.nextUnlocked)$('#focusNext').textContent='До новой планеты: '+shortTime(Math.max(0,NEW_WORLD_TIME-ms));
     else $('#focusNext').textContent='Этот мир уже открыл следующий';
     $('#focusStatus').textContent=statusText(n);
-    const b=$('#focusButton');b.textContent=on?'Закончить концентрацию':'✦ Начать концентрироваться';b.classList.toggle('running',on);b.setAttribute('aria-pressed',on?'true':'false');
+    const b=$('#focusButton');b.textContent=on?'Закончить концентрацию':(p.wasPaused?'↻ Продолжить концентрацию':'✦ Начать концентрироваться');b.classList.toggle('running',on);b.setAttribute('aria-pressed',on?'true':'false');
     $('#residentCount').textContent=p.residents.length+'/'+MAX_RESIDENTS;
   }
   function fillSelect(el,list,value){el.innerHTML='';list.forEach(x=>{const o=document.createElement('option');o.value=x.id;o.textContent=x.name;el.append(o);});el.value=list.some(x=>x.id===value)?value:list[0].id;}
@@ -184,7 +184,7 @@
   function checkUnlock(p,now){return !!p&&!p.nextUnlocked&&totalMs(p,now)>=NEW_WORLD_TIME&&unlockPlanet(p);}
   function finishFocus(){
     const p=current();if(!p.activeSince)return;const now=Date.now(),before=steps(p,p.activeSince);
-    p.focusMs+=Math.max(0,now-p.activeSince);p.activeSince=null;const after=steps(p,now),name=p.name;save();checkUnlock(p,now);
+    p.focusMs+=Math.max(0,now-p.activeSince);p.activeSince=null;p.wasPaused=false;const after=steps(p,now),name=p.name;save();checkUnlock(p,now);
     const gained=Math.max(0,after-before);let summary;
     if(gained)summary='За эту сессию планета прошла '+gained+' '+plural(gained,['этап','этапа','этапов'])+' роста. Она стала ещё зеленее! 🌱';
     else if(after<FULL_STEPS)summary='Сессия завершена. До следующего этапа осталось '+shortTime(STEP-(p.focusMs%STEP))+'. Даже короткая передышка считается.';
@@ -192,7 +192,50 @@
     else summary='Спасибо за время, подаренное '+name+'.';
     renderAll();$('#focusSummary').textContent=summary;$('#focusSummary').hidden=false;
   }
-  function startFocus(){const active=running(),p=current();if(active){if(active.id===p.id)finishFocus();else toast('Сначала заверши концентрацию на другой планете.');return;}if(p.nextUnlocked){toast('Этот мир уже подарил новую планету. Выбери её, чтобы начать новую историю. ✨');return;}p.activeSince=Date.now();$('#focusSummary').hidden=true;save();renderAll();toast('Концентрация началась. Пусть мир растёт в своём темпе. 🌱');}
+  let leavingNoticeSent=false;
+  async function showFocusNotice(reason){
+    if(!('Notification' in window)||Notification.permission!=='granted')return;
+    const message=reason==='tab'
+      ?'Ты переключился на другую вкладку. Таймер поставлен на паузу — вернись, когда будешь готов. 🌱'
+      :'Ты вышел из Listik. Время концентрации сохранено, а таймер остановлен. Возвращайся, когда будешь готов. 🌱';
+    try{
+      const registration=await navigator.serviceWorker.ready;
+      await registration.showNotification('Пауза в концентрации', {
+        body:message,
+        icon:'./assets/apple-touch-icon.png',
+        badge:'./assets/apple-touch-icon.png',
+        tag:'listik-focus-away',
+        renotify:false,
+        data:{url:'./'}
+      });
+    }catch{
+      try{new Notification('Пауза в концентрации',{body:message,tag:'listik-focus-away'});}catch{}
+    }
+  }
+  async function requestFocusNotifications(){
+    if(!('Notification' in window))return false;
+    if(Notification.permission==='granted')return true;
+    if(Notification.permission==='denied')return false;
+    try{return (await Notification.requestPermission())==='granted';}catch{return false;}
+  }
+  function pauseFocus(reason,notify){
+    const p=running();
+    if(!p)return false;
+    const now=Date.now();
+    p.focusMs+=Math.max(0,now-p.activeSince);
+    p.activeSince=null;
+    p.wasPaused=true;
+    save();
+    if(view.classList.contains('active')){renderDashboard();renderTabs();drawPlanet(performance.now());}
+    $('#focusSummary').hidden=false;
+    $('#focusSummary').textContent=reason==='tab'
+      ?'Таймер остановлен: ты перешёл в другую вкладку. Накопленное время сохранено.'
+      :'Таймер остановлен, потому что приложение ушло в фон. Всё накопленное время сохранено.';
+    toast('Концентрация на паузе. Прогресс сохранён. 🌙');
+    if(notify)showFocusNotice(reason);
+    return true;
+  }
+  function startFocus(){const active=running(),p=current();if(active){if(active.id===p.id)finishFocus();else toast('Сначала заверши концентрацию на другой планете.');return;}if(p.nextUnlocked){toast('Этот мир уже подарил новую планету. Выбери её, чтобы начать новую историю. ✨');return;}p.activeSince=Date.now();p.wasPaused=false;$('#focusSummary').hidden=true;save();renderAll();toast('Концентрация началась. Пусть мир растёт в своём темпе. 🌱');}
   function claimDaily(){
     if(data.dailyRewardDate===today())return;const type=pick(['grass','tree','sand','water','pattern','decoration']);let reward;
     if(['grass','tree','sand','water'].includes(type)){const color=pick(SAFE_PALETTES[type].slice(1));reward={id:makeId(type),name:color.name,value:color.value};}
@@ -662,21 +705,26 @@
   canvas.addEventListener('pointermove',e=>{if(!pointer)return;const dx=e.clientX-pointer.lastX,dy=e.clientY-pointer.lastY;pointer.moved+=Math.abs(dx)+Math.abs(dy);pointer.lastX=e.clientX;pointer.lastY=e.clientY;const p=current();p.rotation.y+=dx*.008;p.rotation.x=Math.max(-1.22,Math.min(1.22,p.rotation.x+dy*.006));drawPlanet(performance.now());});
   const pointerUp=e=>{if(!pointer)return;const moved=pointer.moved,x=e.clientX,y=e.clientY;pointer=null;if(moved<9){const rect=canvas.getBoundingClientRect(),px=x-rect.left,py=y-rect.top,target=hitTargets.slice().sort((a,b)=>b.z-a.z).find(t=>Math.hypot(t.x-px,t.y-py)<t.radius);if(target){const r=current().residents.find(v=>v.id===target.id);if(r)openResident(r,false);}}save();};
   canvas.addEventListener('pointerup',pointerUp);canvas.addEventListener('pointercancel',pointerUp);
-  $('#focusButton').addEventListener('click',startFocus);$('#dailyPlanetReward').addEventListener('click',claimDaily);
+  $('#focusButton').addEventListener('click',()=>{if(!running())requestFocusNotifications();startFocus();});$('#dailyPlanetReward').addEventListener('click',claimDaily);
   $('#togglePlanetCustom').addEventListener('click',()=>{const el=$('#planetCustomize');el.hidden=!el.hidden;if(!el.hidden)renderCustom();});
   $('#closePlanetCustom').addEventListener('click',()=>{$('#planetCustomize').hidden=true;});
   [['planetGrassSelect','grass'],['planetTreeSelect','tree'],['planetSandSelect','sand'],['planetWaterSelect','water'],['planetPatternSelect','pattern'],['planetDecorSelect','decoration']].forEach(([sel,key])=>$('#'+sel).addEventListener('change',e=>{current().cosmetics[key]=e.target.value;save();drawPlanet(performance.now());}));
 
   const meta=document.querySelector('meta[name="theme-color"]'),metaOriginal=meta?meta.content:'#344900';
   document.querySelectorAll('.nav-item').forEach(button=>button.addEventListener('click',()=>{
-    const on=button.dataset.view==='concentrationView';document.body.classList.toggle('planet-mode',on);
+    const on=button.dataset.view==='concentrationView';
+    if(!on)pauseFocus('tab',true);document.body.classList.toggle('planet-mode',on);
     if(meta)meta.content=on?'#172342':(document.querySelector('[data-view="breathView"].active')?'#0d2616':metaOriginal);
     if(on){renderAll();updateTimer();}
   }));
   function updateTimer(){const p=running();if(p&&totalMs(p,Date.now())>=NEW_WORLD_TIME){unlockPlanet(p);return;}if(view.classList.contains('active')){renderDashboard();renderTabs();drawPlanet(performance.now());}}
   function animate(now){if(!document.hidden&&view.classList.contains('active'))drawPlanet(now);requestAnimationFrame(animate);}
   requestAnimationFrame(animate);setInterval(updateTimer,1000);
-  document.addEventListener('visibilitychange',()=>{if(!document.hidden)updateTimer();});
+  document.addEventListener('visibilitychange',()=>{
+    if(document.hidden){if(!leavingNoticeSent){leavingNoticeSent=pauseFocus('app',true);}}
+    else{leavingNoticeSent=false;updateTimer();}
+  });
+  window.addEventListener('pagehide',()=>{if(!leavingNoticeSent)leavingNoticeSent=pauseFocus('app',true);});
   window.addEventListener('resize',()=>drawPlanet(performance.now()));
   const activeAtLoad=running();if(activeAtLoad&&totalMs(activeAtLoad,Date.now())>=NEW_WORLD_TIME)unlockPlanet(activeAtLoad);
   renderAll();

@@ -26,8 +26,9 @@ for (const h of [12, 15, 18, 20, 22]) {
   assert.equal(decide(sub(), at(utc)).send, false, `${h}:00 — не слот`);
 }
 
-// всё выполнено -> молчим
-assert.equal(decide(sub({ done: 3 }), at('2026-12-12T16:00:00Z')).reason, 'all-done');
+// Все дела готовы, но свет ещё не зажжён — напоминаем о завершении дня.
+assert.equal(decide(sub({ done: 3 }), at('2026-12-12T16:00:00Z')).send, true);
+assert.equal(decide(sub({ done: 3, lit: true }), at('2026-12-12T16:00:00Z')).reason, 'light-lit');
 // выполнено, но данные со вчера -> новый день, отметки сброшены -> шлём
 assert.equal(decide(sub({ date: '2026-12-11', done: 3 }), at('2026-12-12T10:00:00Z')).send, true);
 // уже отправляли в этом слоте
@@ -103,20 +104,22 @@ assert.equal(pushes.length, 1, 'утренний push ушёл');
 await runAt('2026-12-12T10:10:00Z');             // тот же слот -> дубликата нет
 assert.equal(pushes.length, 1, 'дубликатов нет');
 
-await call('/sync', { endpoint, tz: TZ, state: { date: '2026-12-12', total: 3, done: 3, streak: 2 } });
-await runAt('2026-12-12T16:00:00Z');             // 17:00 — всё выполнено -> молчим
-await runAt('2026-12-12T18:00:00Z');             // 19:00
-await runAt('2026-12-12T20:00:00Z');             // 21:00
-await runAt('2026-12-12T22:00:00Z');             // 23:00
-assert.equal(pushes.length, 1, 'после выполнения всех задач push не отправляются');
+await call('/sync', { endpoint, tz: TZ, state: { date: '2026-12-12', total: 3, done: 3, streak: 2, lit: false } });
+await runAt('2026-12-12T16:00:00Z');
+assert.equal(pushes.length, 2, 'после выполнения задач напоминаем зажечь свет');
+await call('/sync', { endpoint, tz: TZ, state: { date: '2026-12-12', total: 3, done: 3, streak: 2, lit: true } });
+await runAt('2026-12-12T18:00:00Z');
+await runAt('2026-12-12T20:00:00Z');
+await runAt('2026-12-12T22:00:00Z');
+assert.equal(pushes.length, 2, 'после зажжения света push не отправляются');
 
 await call('/sync', { endpoint, tz: TZ, state: { date: '2026-12-12', total: 3, done: 2, streak: 2 } }); // снял галочку
 await runAt('2026-12-12T22:00:00Z');
-assert.equal(pushes.length, 2, '23:00 после снятой галочки — push ушёл');
+assert.equal(pushes.length, 3, '23:00 после снятой галочки — push ушёл');
 
 // следующий день, приложение не открывали -> отметки считаются сброшенными
 await runAt('2026-12-13T10:00:00Z');
-assert.equal(pushes.length, 3, 'новый день без открытия приложения — push ушёл');
+assert.equal(pushes.length, 4, 'новый день без открытия приложения — push ушёл');
 
 // подписка протухла
 globalThis.fetch = async () => new Response(null, { status: 410 });

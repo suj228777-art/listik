@@ -36,6 +36,7 @@ function cleanState(s = {}) {
     total: num(s.total),
     done: num(s.done),
     streak: num(s.streak),
+    lit: s.lit === true,
   };
 }
 

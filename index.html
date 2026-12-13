@@ -43,9 +43,9 @@
 
         <section class="mascot-card" aria-label="Листик">
           <div class="mascot-copy">
-            <span class="tiny-label">ТВОЙ СПОКОЙНЫЙ ПОМОЩНИК</span>
-            <p id="mascotMessage">Не обязательно делать всё идеально. Достаточно начать с одного маленького шага.</p>
-            <button id="mascotTap" class="text-button">Поговорить с Листиком <span>↗</span></button>
+            <span class="tiny-label">НЕБОЛЬШАЯ ПАУЗА ДЛЯ СЕБЯ</span>
+            <p>Замедлись на несколько минут. Листик поможет настроить спокойный ритм дыхания.</p>
+            <button id="mascotTap" class="text-button">Открыть дыхательную практику <span>↗</span></button>
           </div>
           <button class="mascot-stage" id="mascotButton" aria-label="Потрогать Листика">
             <span class="spark spark-one">✦</span><span class="spark spark-two">✣</span>
@@ -85,8 +85,7 @@
               <p class="eyebrow">БЕЗ СПЕШКИ</p>
               <h2>Твои дела <span id="taskCount" class="count-bubble">0/0</span></h2>
             </div>
-            <span class="small-note">Они останутся здесь,<br>пока ты их не удалишь</span>
-          </div>
+            </div>
           <div id="taskList" class="task-list"></div>
           <div id="emptyState" class="empty-state">
             <span class="empty-leaf">✳</span>
@@ -104,7 +103,7 @@
               <h2 id="backupTitle">Резервная копия</h2>
             </div>
           </div>
-          <p class="backup-description">Сохрани задачи, серию, чат, настройки дыхания, планеты и всех жителей в одном файле. Его можно загрузить обратно или перенести на другое устройство.</p>
+          <p class="backup-description">Сохрани задачи, серию, настройки дыхания, планеты и всех жителей в одном файле. Его можно загрузить обратно или перенести на другое устройство.</p>
           <div class="backup-actions">
             <button type="button" class="backup-export-button" id="exportBackupButton">↓ Скачать копию</button>
             <button type="button" class="backup-import-button" id="chooseBackupButton">↑ Загрузить копию</button>
@@ -117,29 +116,6 @@
           <span class="toast-flame">⭐</span><strong>Свет зажжён!</strong><span id="toastStreak">Серия продолжается</span>
         </div>
       </section>
-
-      <section id="chatView" class="view chat-view" aria-labelledby="chatTitle">
-        <div class="chat-heading">
-          <p class="eyebrow">ТВОЙ ЗЕЛЁНЫЙ СОБЕСЕДНИК</p>
-          <h1 id="chatTitle">Поболтаем?</h1>
-          <p>Листик умеет поддержать и помочь разложить мысли по полочкам. Чат работает прямо в приложении — без внешнего ИИ.</p>
-        </div>
-        <div class="chat-mascot-line"><img src="./assets/mascot.svg" alt=""><span>Листик</span><span class="online-dot"></span><small>на связи</small></div>
-        <div id="chatMessages" class="chat-messages" aria-live="polite">
-          <div class="message mascot-message">Привет! 🌱 Что у тебя на уме? Можешь рассказать о своём дне или попросить помочь с маленьким планом.</div>
-        </div>
-        <div class="quick-prompts">
-          <button data-prompt="Мне трудно начать">Трудно начать</button>
-          <button data-prompt="Помоги составить план">Составить план</button>
-          <button data-prompt="Мне нужна поддержка">Нужна поддержка</button>
-        </div>
-        <form id="chatForm" class="chat-form">
-          <input id="chatInput" type="text" maxlength="500" placeholder="Напиши Листику…" autocomplete="off" aria-label="Сообщение Листику">
-          <button type="submit" aria-label="Отправить сообщение">↑</button>
-        </form>
-        <p class="local-note">Листик — маленькая программа внутри приложения: он подбирает ответ по смыслу сообщения, помнит только твоё имя и ничего не отправляет в интернет. Переписка остаётся на этом устройстве.</p>
-      </section>
-
 
       <section id="concentrationView" class="view concentration-view" aria-labelledby="concentrationTitle">
         <div class="planet-page-heading">
@@ -222,8 +198,7 @@
     </main>
 
     <nav class="bottom-nav" aria-label="Основная навигация">
-      <button class="nav-item active" data-view="homeView"><span>⌂</span><small>Сегодня</small></button>
-      <button class="nav-item" data-view="chatView"><span>♡</span><small>Чат</small></button>
+      <button class="nav-item active" data-view="homeView"><span>⌂</span><small>Дела</small></button>
       <button class="nav-item" data-view="breathView"><span>❋</span><small>Дыхание</small></button>
       <button class="nav-item" data-view="concentrationView"><span>✧</span><small>Концентрация</small></button>
     </nav>
@@ -271,7 +246,6 @@
     </form>
   </dialog>
   <script src="./reminders.js"></script>
-  <script src="./chat.js"></script>
   <script src="./app.js"></script>
   <script src="./breath.js"></script>
   <script src="./planet.js"></script>

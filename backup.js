@@ -6,7 +6,6 @@
     app: 'listik-pwa-v1',
     breath: 'listik-breath-v1',
     reminders: 'listik-reminders-on',
-    brain: 'listik-brain-v1',
     worlds: 'listik-worlds-v1'
   };
   const FORMAT = 'listik-backup';
@@ -55,6 +54,7 @@
     Object.entries(KEYS).forEach(([name, key]) => {
       data[name] = localStorage.getItem(key);
     });
+    if(data.app){try{const appData=JSON.parse(data.app);delete appData.chat;data.app=JSON.stringify(appData);}catch{}}
     // Копия фиксирует запущенную концентрацию на момент экспорта и не продолжает её во время передачи файла.
     data.worlds = freezeActiveFocus(data.worlds);
     return {
@@ -116,8 +116,8 @@
     });
 
     const appData = validateObject(parseStored(data.app, 'задачи и серия'), 'задачи и серия');
-    if (!Array.isArray(appData.tasks) || !Array.isArray(appData.chat || []) || !Number.isFinite(Number(appData.streak))) {
-      throw new Error('Раздел задач, чата или серии повреждён.');
+    if (!Array.isArray(appData.tasks) || !Number.isFinite(Number(appData.streak))) {
+      throw new Error('Раздел задач или серии повреждён.');
     }
 
     if (data.breath !== null) {
@@ -130,7 +130,6 @@
       });
     }
 
-    if (data.brain !== null) validateObject(parseStored(data.brain, 'память Листика'), 'память Листика');
     if (data.worlds !== null) {
       const worlds = validateObject(parseStored(data.worlds, 'планеты и жители'), 'планеты и жители');
       if (!Array.isArray(worlds.planets) || !worlds.inventory || typeof worlds.inventory !== 'object') {
@@ -152,7 +151,6 @@
         tasks: appData.tasks.length,
         completed: appData.tasks.filter((task) => task && task.done).length,
         streak: Number(appData.streak) || 0,
-        messages: (appData.chat || []).length,
         planets: (worlds.planets || []).length,
         residents
       }
@@ -175,7 +173,6 @@
       ['Задачи', summary.tasks],
       ['Выполнено', summary.completed],
       ['Дней серии', summary.streak],
-      ['Сообщения чата', summary.messages],
       ['Планеты', summary.planets],
       ['Жители', summary.residents]
     ];

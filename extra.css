@@ -60,3 +60,102 @@ body.breath-mode .nav-item.active{color:#e8f3d6}
 .breath-btn.ghost{flex:0 0 auto;padding:15px 20px;background:rgba(255,255,255,.1);color:#dcebc4}
 .breath-btn[hidden]{display:none}
 @media(prefers-reduced-motion:reduce){.bush-stage:not(.running) .bush-wrap{animation:none}}
+
+/* ===== Концентрация: маленькие планеты ===== */
+body.planet-mode,body.planet-mode.bright{background:#121d3b;color:#f5edcf}
+body.planet-mode::before{opacity:0!important}
+body.planet-mode .topbar{border-bottom-color:rgba(255,235,174,.12)}
+body.planet-mode .brand{color:#f4e7c1}
+body.planet-mode .brand-mark{background:#27385d;color:#ffe0a0;box-shadow:none}
+body.planet-mode .streak-pill,body.planet-mode .bell-button{background:rgba(255,239,195,.10);color:#f3e8c8;box-shadow:none}
+body.planet-mode .streak-word{color:#c3b994}
+body.planet-mode .bottom-nav{background:rgba(12,21,46,.94);border-top-color:rgba(255,229,169,.13)}
+body.planet-mode .nav-item{color:#8591b3}
+body.planet-mode .nav-item.active{color:#ffe0a0}
+.concentration-view.active{padding-top:24px}
+.planet-page-heading{margin:0 0 17px}
+.planet-page-heading h1{font-size:clamp(27px,6vw,35px);line-height:1.08;letter-spacing:-1.1px;margin:0 0 8px;color:#344900}
+body.planet-mode .planet-page-heading h1{color:#f8edcf}
+.planet-page-heading>p:last-child{font-size:12px;line-height:1.5;color:#77775c;margin:0;max-width:520px}
+body.planet-mode .planet-page-heading>p:last-child{color:#b4c0d8}
+.planet-tabs{display:flex;gap:7px;overflow-x:auto;padding:2px 2px 12px;scrollbar-width:none}
+.planet-tabs::-webkit-scrollbar{display:none}
+.planet-tab{flex:none;border:1px solid rgba(255,227,171,.16);border-radius:15px;padding:8px 13px;background:rgba(255,255,255,.055);color:#c1c9db;font:800 11px 'Nunito',system-ui;cursor:pointer;min-width:82px;text-align:left}
+.planet-tab strong{display:block;color:#f4e8c7;font-size:12px}
+.planet-tab small{display:block;margin-top:2px;color:#abb8d2;font-size:9px;font-weight:700}
+.planet-tab.active{background:#f0d99c;border-color:#f0d99c;color:#304066;box-shadow:0 5px 16px #f0d99c26}
+.planet-tab.active strong,.planet-tab.active small{color:#35405f}
+.planet-tab:disabled{opacity:.42;cursor:not-allowed}
+.planet-space{position:relative;overflow:hidden;border:1px solid rgba(245,221,167,.15);border-radius:27px;padding:15px 13px 12px;background:radial-gradient(ellipse at 50% 46%,#283a61 0%,#1d2b4d 46%,#121d3a 100%);box-shadow:inset 0 0 38px #09132d88,0 13px 34px #0e18372a;color:#f5e9c9}
+.planet-space:before{content:'';position:absolute;inset:0;pointer-events:none;opacity:.8;background-image:radial-gradient(circle at 8% 18%,#ffdf91 0 1px,transparent 1.8px),radial-gradient(circle at 24% 71%,#eabf75 0 1.1px,transparent 2px),radial-gradient(circle at 85% 22%,#ffe8ab 0 1px,transparent 1.8px),radial-gradient(circle at 76% 75%,#f2c87e 0 1.2px,transparent 2px),radial-gradient(circle at 48% 12%,#ffe6a4 0 1px,transparent 1.8px),radial-gradient(circle at 94% 52%,#e9b86c 0 1px,transparent 2px),radial-gradient(circle at 14% 88%,#f6d48f 0 1px,transparent 2px),radial-gradient(circle at 60% 83%,#ffe8b1 0 1px,transparent 2px)}
+.planet-space-top{position:relative;z-index:1;display:flex;justify-content:space-between;align-items:center;padding:0 5px}
+.planet-world-label{font-size:9px;letter-spacing:1.8px;font-weight:900;color:#f0d99c}
+.planet-world-status{font-size:10px;font-weight:700;color:#bbc7db}
+.planet-scene{position:relative;z-index:1;width:100%;height:clamp(270px,75vw,410px);max-height:410px;overflow:hidden}
+#planetCanvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
+#planetCanvas:active{cursor:grabbing}
+.planet-space-hint{position:relative;z-index:1;text-align:center;color:#aab8d2;font-size:10px;font-weight:700}
+.planet-space-hint span{color:#f4d18a;padding:0 5px}
+.planet-focus-card{margin-top:14px;padding:20px 19px 17px;border-radius:24px;background:#f7f5e8;border:1px solid #e8e1c7;box-shadow:0 8px 24px #0b15301a;color:#344900}
+.planet-focus-heading{display:flex;justify-content:space-between;align-items:center}
+.planet-mini-label{margin:0 0 6px;font-size:9px;letter-spacing:1.3px;font-weight:900;color:#85845d}
+.planet-time{font-size:38px;line-height:1.1;font-weight:900;letter-spacing:1px;font-variant-numeric:tabular-nums;color:#344900}
+.planet-session-time{font-size:10px;color:#929073;margin:5px 0 0;font-weight:700}
+.planet-focus-orbit{position:relative;width:52px;height:52px;border:1px solid #d6d2b6;border-radius:50%;display:grid;place-items:center;color:#9c9a67;font-size:17px}
+.planet-focus-orbit i{position:absolute;width:8px;height:8px;border-radius:50%;background:#e8c76f;right:4px;top:7px;box-shadow:0 0 0 4px #e8c76f33}
+.planet-progress-track{height:10px;margin:17px 0 7px;border-radius:20px;background:#e6e3ce;overflow:hidden}
+.planet-progress-fill{height:100%;width:0;border-radius:20px;background:linear-gradient(90deg,#9db978,#c8cf82,#e6c77e);transition:width .5s ease}
+.planet-progress-copy{display:flex;justify-content:space-between;gap:12px;font-size:9px;font-weight:800;color:#85845f}
+.planet-focus-status{font-size:12px;line-height:1.5;color:#74765b;margin:13px 0 14px}
+.planet-focus-button{width:100%;border:0;border-radius:15px;padding:14px 16px;background:#344900;color:#fff8dc;font:900 13px 'Nunito',system-ui;cursor:pointer;box-shadow:0 6px 15px #34490026}
+.planet-focus-button:active{transform:scale(.985)}
+.planet-focus-button.running{background:#a45f4d}
+.planet-focus-footnote{font-size:9px;line-height:1.45;color:#9a9879;text-align:center;margin:10px 8px 0}
+.planet-focus-summary{padding:10px 12px;margin-top:13px;border-radius:13px;background:#e8edda;color:#4f6428;font-size:11px;line-height:1.45;font-weight:800}
+.planet-focus-summary[hidden]{display:none}
+.planet-tools-row{display:flex;gap:9px;margin:13px 0 0}
+.planet-tool-button{flex:1;min-width:0;border:1px solid #d9d7bd;background:#f0efdf;border-radius:14px;padding:11px 9px;color:#56651c;font:800 11px 'Nunito',system-ui;cursor:pointer}
+.planet-tool-button:disabled{opacity:.5;cursor:default}
+.planet-reward-note{margin:8px 4px 0;color:#aebbd2;font-size:10px;line-height:1.45;text-align:center}
+.planet-customize{margin-top:13px;padding:17px;border:1px solid #e4e0c9;border-radius:20px;background:#faf9ef;color:#39490e;animation:rise .25s ease}
+.planet-customize[hidden]{display:none}
+.planet-section-title{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.planet-section-title h2{margin:0;font-size:19px;letter-spacing:-.4px;color:#344900}
+.planet-close-small{flex:none;width:31px;height:31px;border:0;border-radius:11px;background:#e8e7d5;color:#4a561d;font-size:22px;line-height:1;cursor:pointer}
+.planet-custom-grid{display:grid;grid-template-columns:1fr 1fr;gap:11px;margin-top:14px}
+.planet-custom-grid label,.resident-planet-label,.resident-name-label{display:flex;flex-direction:column;gap:6px;color:#626744;font-size:10px;font-weight:900}
+.planet-custom-grid select,.resident-planet-label select,.resident-name-label input{width:100%;min-width:0;border:1px solid #dddbc5;border-radius:12px;padding:11px 10px;background:#fffef8;color:#344900;font:700 11px 'Nunito',system-ui;outline-color:#a7b66c}
+.planet-custom-hint{font-size:10px;line-height:1.45;color:#98977a;margin:12px 0 0}
+.planet-residents-section{margin:23px 0 22px}
+.planet-residents-section .planet-section-title{align-items:flex-end;margin-bottom:12px}
+.planet-count{display:inline-block;margin-left:4px;padding:3px 8px;border-radius:20px;background:#e9e7d3;font-size:10px;vertical-align:middle;color:#647222}
+.planet-resident-caption{max-width:120px;text-align:right;font-size:9px;line-height:1.35;color:#aebbd2}
+.resident-reward-banner{display:flex;align-items:center;gap:10px;padding:12px;border:1px solid #eadcae;border-radius:16px;background:linear-gradient(120deg,#fff3ca,#f7edcf);margin:0 0 11px;color:#5d5a2a}
+.resident-reward-banner[hidden]{display:none}
+.resident-reward-icon{width:34px;height:34px;flex:none;display:grid;place-items:center;border-radius:12px;background:#f1dfaa;color:#9b7830;font-size:21px}
+.resident-reward-banner>div{flex:1;min-width:0}
+.resident-reward-banner strong{display:block;font-size:11px}
+.resident-reward-banner small{display:block;margin-top:3px;font-size:9px;color:#8f8051;line-height:1.3}
+.resident-reward-banner button{flex:none;border:0;border-radius:11px;background:#64732c;color:white;padding:9px 10px;font:800 10px 'Nunito';cursor:pointer}
+.planet-resident-list{display:flex;flex-wrap:wrap;gap:8px}
+.planet-residents-empty{width:100%;padding:19px 14px;border:1px dashed rgba(215,223,236,.26);border-radius:16px;color:#aab7cf;text-align:center;font-size:11px;line-height:1.45}
+.resident-chip{display:flex;align-items:center;gap:7px;border:1px solid rgba(255,231,184,.17);border-radius:20px;background:rgba(255,255,255,.06);padding:6px 11px 6px 6px;color:#f6eac9;font:800 10px 'Nunito';cursor:pointer}
+.resident-chip-face{position:relative;width:25px;height:25px;flex:none;border:1.5px solid rgba(255,246,218,.75);border-radius:45% 55% 48% 52%;background:var(--resident-color);box-shadow:inset -4px -4px 0 #00000018}
+.resident-chip-face:before,.resident-chip-face:after{content:'';position:absolute;top:9px;width:4px;height:5px;border-radius:50%;background:#fff9e8;box-shadow:inset 0 -1px 0 #584838}
+.resident-chip-face:before{left:6px}.resident-chip-face:after{right:6px}
+.planet-toast{position:fixed;z-index:50;left:50%;bottom:93px;transform:translate(-50%,12px);max-width:calc(100% - 34px);padding:11px 16px;border-radius:15px;background:#f5e5bb;color:#38496e;font-size:11px;font-weight:900;line-height:1.4;text-align:center;box-shadow:0 8px 26px #050d2180;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s}
+.planet-toast.show{opacity:1;transform:translate(-50%,0)}
+.planet-dialog{width:min(410px,calc(100% - 28px));border:1px solid #e8e0c6;border-radius:24px;padding:20px;background:#fbfaef;color:#344900;box-shadow:0 20px 70px #080f2866}
+.planet-dialog::backdrop{background:#0b1530bd;backdrop-filter:blur(4px)}
+.planet-dialog form{display:flex;flex-direction:column;gap:12px}
+.planet-dialog-top{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.planet-dialog-top h2{margin:0;font-size:23px;letter-spacing:-.5px;color:#344900}
+.resident-profile{display:flex;align-items:center;gap:13px;padding:10px;border-radius:17px;background:#f0efdf}
+#residentPreview{width:90px;height:90px;flex:none}
+.resident-personality{margin:0 0 6px;color:#4d5b19;font-size:12px;font-weight:900}
+.resident-pattern{margin:0;color:#858364;font-size:10px;line-height:1.4}
+.resident-name-label input{font-size:13px;padding:12px}
+.resident-no-space{margin:0;padding:10px;border-radius:12px;background:#f8e9dc;color:#945943;font-size:10px;line-height:1.4}
+.resident-no-space[hidden]{display:none}
+@media(max-width:390px){.planet-time{font-size:33px}.planet-focus-card{padding:17px 15px}.planet-tools-row{flex-direction:column}.planet-tool-button{width:100%}.planet-tab{min-width:76px}}
+@media(prefers-reduced-motion:reduce){.planet-progress-fill,.planet-toast,.planet-customize{transition:none!important;animation:none!important}}

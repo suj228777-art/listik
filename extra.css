@@ -191,3 +191,19 @@ body.planet-mode .planet-page-heading>p:last-child{color:#b4c0d8}
 .backup-confirm-button{background:#344900;color:#fff8df}
 .backup-confirm-button:disabled{opacity:.55;cursor:wait}
 @media(max-width:390px){.backup-card{padding:16px}.backup-actions{grid-template-columns:1fr}.backup-dialog-actions{flex-direction:column}}
+
+/* ===== Пять черт характера жителей ===== */
+.resident-profile-info{flex:1;min-width:0}
+.resident-traits{display:grid;grid-template-columns:1fr 1fr;gap:8px 10px;width:100%}
+.resident-trait-row{min-width:0;padding:7px 8px;border:1px solid #e1dfca;border-radius:11px;background:rgba(255,255,255,.55)}
+.resident-trait-top{display:flex;align-items:center;justify-content:space-between;gap:4px;margin-bottom:5px}
+.resident-trait-top span{font-size:9px;line-height:1.15;font-weight:800;color:#626744}
+.resident-trait-top strong{flex:none;font-size:9px;font-weight:900;color:#8b8b65;font-variant-numeric:tabular-nums}
+.resident-trait-meter{display:grid;grid-template-columns:repeat(5,1fr);gap:3px}
+.resident-trait-meter i{display:block;height:5px;border-radius:5px;background:#dedfce}
+.resident-trait-meter i.filled{background:linear-gradient(90deg,#91a65d,#c2b16e)}
+.resident-pattern{margin-top:8px!important}
+@media(max-width:390px){.resident-traits{gap:6px}.resident-trait-row{padding:6px}.resident-trait-top span{font-size:8px}}
+
+/* Внешнюю подсветку фона вокруг глобуса убираем вместе с атмосферой. */
+.planet-space:after{display:none!important}

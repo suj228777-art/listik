@@ -21,18 +21,6 @@
     {value:'mountains',name:'Округлые горы'},{value:'rings',name:'Кольца планеты'},
     {value:'flowers',name:'Полевые цветы'},{value:'pearls',name:'Светящиеся камешки'}
   ];
-  const PERSONALITIES = [
-    ['Любопытный исследователь','Обожает находить новые места и задавать миллион вопросов.'],
-    ['Тихий мечтатель','Любит смотреть на звёзды и придумывать истории.'],
-    ['Весёлый непоседа','Часто подпрыгивает и заражает остальных хорошим настроением.'],
-    ['Заботливый сосед','Всегда замечает, если кому-то нужна компания.'],
-    ['Сонный философ','Может задуматься посреди прогулки и забыть, куда шёл.'],
-    ['Коллекционер мелочей','Собирает красивые камешки в воображаемый карман.'],
-    ['Маленький артист','Любит танцевать, даже когда вокруг совсем тихо.'],
-    ['Смелый первооткрыватель','Не боится первым отправиться за горизонт.'],
-    ['Смешливый оптимист','Находит забавное даже в самых обычных вещах.'],
-    ['Внимательный наблюдатель','Замечает то, мимо чего остальные проходят.']
-  ];
   const SHAPES = ['round','oval','puff','bean','pear'];
   const RESIDENT_PATTERNS = [
     ['freckles','Мелкие веснушки'],['stripes','Волнистые полоски'],['patches','Мягкие пятнышки'],
@@ -52,6 +40,60 @@
   const ensureResidentEyeColor=(resident)=>{
     if(!resident.eyeColor)resident.eyeColor=eyeColorForLightness(storedLightness(resident.color));
   };
+  const TRAIT_META=[
+    {key:'sociability',label:'Общительность'},
+    {key:'curiosity',label:'Любознательность'},
+    {key:'fun',label:'Веселье'},
+    {key:'gloom',label:'Угрюмость'},
+    {key:'weirdness',label:'Странность'}
+  ];
+  // Пять больших материков связаны узкими перешейками в одну дорожную сеть.
+  const LAND_REGIONS=[
+    {lat:.16,lon:-2.42,rx:.55,ry:.39,angle:-.18,phase:.4},
+    {lat:-.16,lon:-1.22,rx:.57,ry:.40,angle:.22,phase:1.2},
+    {lat:.18,lon:0,rx:.60,ry:.43,angle:-.12,phase:2.1},
+    {lat:-.17,lon:1.22,rx:.57,ry:.40,angle:.19,phase:3.0},
+    {lat:.14,lon:2.42,rx:.55,ry:.39,angle:-.2,phase:4.1}
+  ];
+  const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
+  const wrapLon=(v)=>{while(v>Math.PI)v-=Math.PI*2;while(v< -Math.PI)v+=Math.PI*2;return v;};
+  function nearestLandRegion(lat,lon){
+    let best=0,bestScore=Infinity;
+    LAND_REGIONS.forEach((region,i)=>{
+      const dx=wrapLon(lon-region.lon)*Math.cos(lat),dy=lat-region.lat;
+      const score=dx*dx+dy*dy;
+      if(score<bestScore){bestScore=score;best=i;}
+    });
+    return best;
+  }
+  function ensureResidentProfile(resident){
+    ensureResidentEyeColor(resident);
+    if(!resident.traits){
+      resident.traits={
+        sociability:Math.round(rand(1,5)),curiosity:Math.round(rand(1,5)),
+        fun:Math.round(rand(1,5)),gloom:Math.round(rand(1,5)),weirdness:Math.round(rand(1,5))
+      };
+    }else{
+      TRAIT_META.forEach(t=>{resident.traits[t.key]=clamp(Math.round(Number(resident.traits[t.key])||1),1,5);});
+    }
+    const originalLat=Number.isFinite(Number(resident.lat))?Number(resident.lat):rand(-.3,.3);
+    const originalLon=Number.isFinite(Number(resident.lon))?Number(resident.lon):rand(-Math.PI,Math.PI);
+    if(!Number.isInteger(resident.region))resident.region=nearestLandRegion(originalLat,originalLon);
+    resident.region=clamp(resident.region,0,LAND_REGIONS.length-1);
+    const home=LAND_REGIONS[resident.region];
+    if(!Number.isFinite(resident.offsetLat))resident.offsetLat=clamp(originalLat-home.lat,-.14,.14);
+    if(!Number.isFinite(resident.offsetLon))resident.offsetLon=clamp(wrapLon(originalLon-home.lon),-.18,.18);
+    resident.offsetLat=clamp(Number(resident.offsetLat)||0,-.17,.17);
+    resident.offsetLon=clamp(Number(resident.offsetLon)||0,-.19,.19);
+    resident.walk=resident.walk||null;
+    if(!Number.isFinite(resident.nextMoveAt))resident.nextMoveAt=Date.now()+rand(1800,7200);
+    if(!Number.isFinite(resident.nextMoodAt))resident.nextMoodAt=Date.now()+rand(1500,6500);
+    if(!Number.isFinite(resident.moodUntil))resident.moodUntil=0;
+    resident.moodEmoji=resident.moodEmoji||'🌿';
+    resident.phase=Number.isFinite(resident.phase)?resident.phase:rand(0,Math.PI*2);
+    resident.scale=Number.isFinite(resident.scale)?resident.scale:rand(.86,1.14);
+    resident.wobble=Number.isFinite(resident.wobble)?resident.wobble:rand(.04,.12);
+  }
   const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');};
   const seeded=seed=>()=>{seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return ((t^t>>>14)>>>0)/4294967296;};
   const fmt=ms=>{const t=Math.max(0,Math.floor(ms/1000)),h=Math.floor(t/3600),m=Math.floor(t%3600/60),s=t%60,p=v=>String(v).padStart(2,'0');return p(h)+':'+p(m)+':'+p(s);};
@@ -83,8 +125,8 @@
     }
     d.growthVersion=2;
     d.inventory=d.inventory||{};Object.keys(DEFAULTS).forEach(k=>{if(!Array.isArray(d.inventory[k])||!d.inventory[k].length)d.inventory[k]=DEFAULTS[k].slice();});
-    d.planets.forEach(p=>{p.focusMs=Math.max(0,Number(p.focusMs)||0);p.activeSince=Number(p.activeSince)||null;p.nextUnlocked=!!p.nextUnlocked;p.residents=Array.isArray(p.residents)?p.residents:[];p.residents.forEach(ensureResidentEyeColor);p.rotation=Object.assign({x:-.18,y:0},p.rotation||{});p.cosmetics=Object.assign({grass:'grass-default',tree:'tree-default',pattern:'pattern-default',decoration:'decoration-default'},p.cosmetics||{});if(!p.seed)p.seed=Math.floor(Math.random()*0x7fffffff);});
-    d.pendingResidents.forEach(ensureResidentEyeColor);
+    d.planets.forEach(p=>{p.focusMs=Math.max(0,Number(p.focusMs)||0);p.activeSince=Number(p.activeSince)||null;p.nextUnlocked=!!p.nextUnlocked;p.residents=Array.isArray(p.residents)?p.residents:[];p.residents.forEach(ensureResidentProfile);p.rotation=Object.assign({x:-.18,y:0},p.rotation||{});p.cosmetics=Object.assign({grass:'grass-default',tree:'tree-default',pattern:'pattern-default',decoration:'decoration-default'},p.cosmetics||{});if(!p.seed)p.seed=Math.floor(Math.random()*0x7fffffff);});
+    d.pendingResidents.forEach(ensureResidentProfile);
     if(!d.planets.some(p=>p.id===d.currentId))d.currentId=d.planets[0].id;
     d.nextId=Math.max(Number(d.nextId)||1,...d.planets.map(p=>(Number(p.id)||0)+1));
     return d;
@@ -149,10 +191,27 @@
   }
 
   function makeResident(){
-    const hue=rand(0,360),lightness=rand(38,68),saturation=rand(48,78),pattern=pick(RESIDENT_PATTERNS),personality=pick(PERSONALITIES),other=(hue+rand(95,235))%360,marks=[];
-    const bodyColor=hsl(hue,saturation,lightness),eyeColor=eyeColorForLightness(lightness);
+    const hue=rand(0,360),lightness=rand(38,68),saturation=rand(48,78),pattern=pick(RESIDENT_PATTERNS);
+    const other=(hue+rand(95,235))%360,marks=[],regionIndex=Math.floor(rand(0,LAND_REGIONS.length));
+    const offset=localOffset(regionIndex,Math.random);
     for(let i=0;i<9;i++)marks.push({x:rand(-5.4,5.4),y:rand(-5.8,5.8),r:rand(.7,1.7),a:rand(0,Math.PI*2)});
-    return {id:makeId('resident'),name:'',color:bodyColor,eyeColor,patternColor:hsl(other,rand(45,80),rand(33,72)),shape:pick(SHAPES),pattern:pattern[0],patternName:pattern[1],patternMarks:marks,personality:personality[0],personalityText:personality[1],lat:rand(-.48,.48),lon:rand(-Math.PI,Math.PI),phase:rand(0,Math.PI*2),wobble:rand(.04,.12),speed:rand(-.12,.12),scale:rand(.86,1.14)};}
+    const traits={
+      sociability:Math.round(rand(1,5)),curiosity:Math.round(rand(1,5)),
+      fun:Math.round(rand(1,5)),gloom:Math.round(rand(1,5)),weirdness:Math.round(rand(1,5))
+    };
+    const position=regionPoint(regionIndex,offset.lat,offset.lon);
+    const resident={
+      id:makeId('resident'),name:'',color:hsl(hue,saturation,lightness),eyeColor:eyeColorForLightness(lightness),
+      patternColor:hsl(other,rand(45,80),rand(33,72)),shape:pick(SHAPES),
+      pattern:pattern[0],patternName:pattern[1],patternMarks:marks,
+      traits,region:regionIndex,offsetLat:offset.lat,offsetLon:offset.lon,
+      lat:position.lat,lon:position.lon,phase:rand(0,Math.PI*2),wobble:rand(.04,.12),
+      scale:rand(.86,1.14),nextMoveAt:Date.now()+rand(1200,4500),nextMoodAt:Date.now()+rand(1200,4000),
+      moodUntil:0,moodEmoji:'🌱',walk:null
+    };
+    ensureResidentProfile(resident);
+    return resident;
+  }
   function awardDailyResident(dateField,message){
     if(data[dateField]===today())return false;
     data[dateField]=today();
@@ -164,11 +223,13 @@
   document.addEventListener('listik:task-day-completed',()=>awardDailyResident('dailyTaskResidentDate','За выполненные задания на сегодня'));
   document.addEventListener('listik:breath-completed',()=>awardDailyResident('dailyBreathResidentDate','За завершённую дыхательную практику'));
 
-  function drawResident(ctx,r,x,y,scale,time){
-    const s=scale*(r.scale||1),bob=Math.sin(time*4.2+r.phase)*1.5*s,leg=Math.sin(time*8+r.phase)*2.4*s;
-    ctx.save();ctx.translate(x,y+bob);ctx.scale(s,s);ctx.lineCap='round';ctx.lineJoin='round';ctx.strokeStyle='#4b3b37';ctx.lineWidth=1.65;
+  function drawResident(ctx,r,x,y,scale,time,walking){
+    const s=scale*(r.scale||1),bob=Math.sin(time*4.2+r.phase)*1.2*s,leg=Math.sin(time*8+r.phase)*(walking?3.2:1.1)*s;
+    ctx.save();ctx.translate(x,y+bob);ctx.scale(s,s);ctx.lineCap='round';ctx.lineJoin='round';
+    ctx.strokeStyle='#4b3b37';ctx.lineWidth=1.65;
     ctx.beginPath();ctx.moveTo(-4.2,7.3);ctx.lineTo(-4.2+leg*.42,11.4);ctx.moveTo(4.2,7.3);ctx.lineTo(4.2-leg*.42,11.4);ctx.stroke();
-    ctx.fillStyle='#59413a';ctx.beginPath();ctx.ellipse(-4.2+leg*.42,11.6,2.2,1.05,-.15,0,Math.PI*2);ctx.fill();ctx.beginPath();ctx.ellipse(4.2-leg*.42,11.6,2.2,1.05,.15,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle='#59413a';ctx.beginPath();ctx.ellipse(-4.2+leg*.42,11.6,2.2,1.05,-.15,0,Math.PI*2);ctx.fill();
+    ctx.beginPath();ctx.ellipse(4.2-leg*.42,11.6,2.2,1.05,.15,0,Math.PI*2);ctx.fill();
     ctx.save();ctx.beginPath();
     if(r.shape==='oval')ctx.ellipse(0,0,8.5,10.1,0,0,Math.PI*2);
     else if(r.shape==='puff')ctx.ellipse(0,.2,10,8.4,0,0,Math.PI*2);
@@ -176,43 +237,59 @@
     else if(r.shape==='pear'){ctx.moveTo(0,-9);ctx.bezierCurveTo(7,-9,11,-1,9,5);ctx.bezierCurveTo(8,12,-8,12,-9,5);ctx.bezierCurveTo(-11,-1,-7,-9,0,-9);ctx.closePath();}
     else ctx.ellipse(0,0,9.1,9.1,0,0,Math.PI*2);
     ctx.fillStyle=r.color;ctx.fill();ctx.strokeStyle='#54433b';ctx.lineWidth=1.05;ctx.stroke();ctx.clip();
-    ctx.globalAlpha=.68;ctx.strokeStyle=r.patternColor;ctx.fillStyle=r.patternColor;ctx.lineWidth=1.5;const marks=r.patternMarks||[];
-    if(r.pattern==='stripes'){
-      marks.slice(0,5).forEach(m=>{ctx.beginPath();ctx.moveTo(-11,m.y);ctx.bezierCurveTo(-5,m.y+m.a*1.8,4,m.y-m.a*1.4,11,m.y+Math.sin(m.a)*2);ctx.stroke();});
-    }else if(r.pattern==='swirl'){
-      marks.slice(0,4).forEach(m=>{ctx.beginPath();ctx.arc(m.x,m.y,1.2+m.r*1.15,m.a,m.a+Math.PI*(1.15+m.r*.35));ctx.stroke();});
-    }else if(r.pattern==='patches'){
-      marks.slice(0,4).forEach(m=>{ctx.beginPath();ctx.ellipse(m.x,m.y,1.8+m.r*1.2,1.4+m.r*.8,m.a,0,Math.PI*2);ctx.fill();});
-    }else if(r.pattern==='stardust'){
-      marks.forEach(m=>{ctx.save();ctx.translate(m.x,m.y);ctx.rotate(m.a);ctx.beginPath();ctx.moveTo(0,-m.r*1.7);ctx.quadraticCurveTo(m.r*.35,-m.r*.35,m.r*1.5,0);ctx.quadraticCurveTo(m.r*.35,m.r*.35,0,m.r*1.7);ctx.quadraticCurveTo(-m.r*.35,m.r*.35,-m.r*1.5,0);ctx.quadraticCurveTo(-m.r*.35,-m.r*.35,0,-m.r*1.7);ctx.fill();ctx.restore();});
-    }else{
-      marks.forEach(m=>{ctx.beginPath();ctx.ellipse(m.x,m.y,m.r,m.r*.72,m.a,0,Math.PI*2);ctx.fill();});
-    }
+    ctx.globalAlpha=.68;ctx.strokeStyle=r.patternColor;ctx.fillStyle=r.patternColor;ctx.lineWidth=1.5;
+    const marks=r.patternMarks||[];
+    if(r.pattern==='stripes')marks.slice(0,5).forEach(m=>{ctx.beginPath();ctx.moveTo(-11,m.y);ctx.bezierCurveTo(-5,m.y+m.a*1.8,4,m.y-m.a*1.4,11,m.y+Math.sin(m.a)*2);ctx.stroke();});
+    else if(r.pattern==='swirl')marks.slice(0,4).forEach(m=>{ctx.beginPath();ctx.arc(m.x,m.y,1.2+m.r*1.15,m.a,m.a+Math.PI*(1.15+m.r*.35));ctx.stroke();});
+    else if(r.pattern==='patches')marks.slice(0,4).forEach(m=>{ctx.beginPath();ctx.ellipse(m.x,m.y,1.8+m.r*1.2,1.4+m.r*.8,m.a,0,Math.PI*2);ctx.fill();});
+    else if(r.pattern==='stardust')marks.forEach(m=>{ctx.save();ctx.translate(m.x,m.y);ctx.rotate(m.a);ctx.beginPath();ctx.moveTo(0,-m.r*1.7);ctx.quadraticCurveTo(m.r*.35,-m.r*.35,m.r*1.5,0);ctx.quadraticCurveTo(m.r*.35,m.r*.35,0,m.r*1.7);ctx.quadraticCurveTo(-m.r*.35,m.r*.35,-m.r*1.5,0);ctx.quadraticCurveTo(-m.r*.35,-m.r*.35,0,-m.r*1.7);ctx.fill();ctx.restore();});
+    else marks.forEach(m=>{ctx.beginPath();ctx.ellipse(m.x,m.y,m.r,m.r*.72,m.a,0,Math.PI*2);ctx.fill();});
     ctx.restore();
-    // Глаза — только две маленькие точки. Их цвет заранее подобран по тону тела.
+    // Глаза — две плоские цветные точки, без белков, бликов и обводки.
     ctx.fillStyle=r.eyeColor||eyeColorForLightness(storedLightness(r.color));
     ctx.beginPath();ctx.arc(-3.25,-1.65,1.55,0,Math.PI*2);ctx.fill();
     ctx.beginPath();ctx.arc(3.25,-1.65,1.55,0,Math.PI*2);ctx.fill();
-    ctx.strokeStyle='#59423c';ctx.lineWidth=.8;ctx.beginPath();ctx.arc(0,3.1,1.6,.18,Math.PI-.18);ctx.stroke();ctx.restore();
+    ctx.restore();
   }
-
+  function drawMoodBubble(ctx,x,y,emoji,scale){
+    const w=23*scale,h=19*scale,left=x-w/2,top=y-25*scale,r=6*scale;
+    ctx.save();ctx.shadowColor='rgba(29,35,28,.12)';ctx.shadowBlur=3*scale;ctx.fillStyle='rgba(255,253,241,.96)';
+    ctx.beginPath();ctx.moveTo(left+r,top);ctx.lineTo(left+w-r,top);ctx.quadraticCurveTo(left+w,top,left+w,top+r);
+    ctx.lineTo(left+w,top+h-r);ctx.quadraticCurveTo(left+w,top+h,left+w-r,top+h);
+    ctx.lineTo(x+2*scale,top+h);ctx.lineTo(x,top+h+3*scale);ctx.lineTo(x-3*scale,top+h);
+    ctx.lineTo(left+r,top+h);ctx.quadraticCurveTo(left,top+h,left,top+h-r);ctx.lineTo(left,top+r);
+    ctx.quadraticCurveTo(left,top,left+r,top);ctx.closePath();ctx.fill();
+    ctx.shadowBlur=0;ctx.font=(12*scale)+'px system-ui, sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(emoji,x,top+h/2+.5*scale);ctx.restore();
+  }
   let hitTargets=[],pointer=null;
   const cache=new Map();
   function features(p){
     if(cache.has(p.id))return cache.get(p.id);
-    // Вся география создаётся из seed планеты и остаётся неизменной после перезапуска.
-    const r=seeded(p.seed), rf=(a,b)=>a+r()*(b-a);
-    const point=()=>{const y=rf(-.88,.88);return {lat:Math.asin(y),lon:rf(-Math.PI,Math.PI)};};
+    const r=seeded(p.seed),rf=(a,b)=>a+r()*(b-a);
+    const point=()=>{const lat=rf(-.88,.88);return {lat:Math.asin(lat),lon:rf(-Math.PI,Math.PI)};};
     const many=(n,more)=>Array.from({length:n},()=>Object.assign(point(),more()));
+    const manyLand=(n,more)=>{
+      const result=[];
+      for(let i=0;i<n;i++)result.push(Object.assign(randomLandPoint(r),more()));
+      return result;
+    };
+    const landTexture=[];
+    let attempts=0;
+    while(landTexture.length<1050&&attempts<16000){
+      attempts++;
+      const lat=rf(-.62,.62),lon=rf(-Math.PI,Math.PI);
+      if(isLandPoint(lat,lon))landTexture.push({lat,lon,size:rf(.55,1.8),tone:r(),angle:rf(0,6.28),step:1+Math.floor(r()*FULL_STEPS)});
+    }
     const f={
-      terrain:many(132,()=>({size:rf(5,18),ratio:rf(.48,1.55),angle:rf(0,Math.PI),step:1+Math.floor(r()*FULL_STEPS),tone:r()})),
-      landmasses:many(13,()=>({rx:rf(.12,.25),ry:rf(.075,.16),angle:rf(0,Math.PI*2),phase:rf(0,6.28),tone:Math.floor(r()*4),step:1+Math.floor(r()*FULL_STEPS)})),
-      craters:many(26,()=>({size:rf(.018,.052),angle:rf(0,Math.PI),depth:rf(.15,.55)})),
-      trees:many(58,()=>({step:6+Math.floor(r()*4),size:rf(4.5,9)})),
-      bushes:many(82,()=>({step:3+Math.floor(r()*7),size:rf(3.5,8)})),
-      ornaments:many(28,()=>({size:rf(4,12)})),
-      pattern:many(70,()=>({size:rf(1,2.4)})),
-      clouds:many(42,()=>({size:rf(.042,.088),angle:rf(0,Math.PI*2),speed:rf(.0025,.0065),phase:rf(0,6.28),stretch:rf(1.7,3.2)}))
+      terrain:many(95,()=>({size:rf(5,18),ratio:rf(.48,1.55),angle:rf(0,Math.PI),step:1+Math.floor(r()*FULL_STEPS),tone:r()})),
+      landmasses:LAND_REGIONS.map((region,i)=>({lat:region.lat,lon:region.lon,rx:region.rx,ry:region.ry,angle:region.angle,phase:region.phase,tone:i,step:1+Math.floor((i/FULL_STEPS)*4)})),
+      landTexture,
+      trees:manyLand(72,()=>({step:6+Math.floor(r()*4),size:rf(4.5,9)})),
+      bushes:manyLand(100,()=>({step:3+Math.floor(r()*7),size:rf(3.5,8)})),
+      ornaments:manyLand(34,()=>({size:rf(4,12)})),
+      pattern:many(60,()=>({size:rf(1,2.4)})),
+      clouds:many(22,()=>({size:rf(.035,.07),angle:rf(0,Math.PI*2),speed:rf(.002,.005),phase:rf(0,6.28),stretch:rf(1.7,3.2)})),
+      oceanTexture:many(260,()=>({size:rf(.5,1.3),tone:r()}))
     };
     cache.set(p.id,f);return f;
   }
@@ -220,6 +297,158 @@
     const x=Math.cos(lat)*Math.sin(lon),y=Math.sin(lat),z=Math.cos(lat)*Math.cos(lon),ry=p.rotation.y||0,rx=p.rotation.x||0;
     const x2=x*Math.cos(ry)+z*Math.sin(ry),z2=-x*Math.sin(ry)+z*Math.cos(ry),y2=y*Math.cos(rx)-z2*Math.sin(rx),z3=y*Math.sin(rx)+z2*Math.cos(rx);
     return {x:cx+x2*rad,y:cy-y2*rad,z:z3,scale:.58+Math.max(0,z3)*.42};
+  }
+  function regionLocal(lat,lon,index){
+    const region=LAND_REGIONS[index];
+    const dx=wrapLon(lon-region.lon)*Math.cos(region.lat);
+    const dy=lat-region.lat;
+    const c=Math.cos(region.angle),s=Math.sin(region.angle);
+    return {x:dx*c+dy*s,y:-dx*s+dy*c};
+  }
+  function bridgeLinks(){
+    return LAND_REGIONS.map((region,index)=>({from:index,to:(index+1)%LAND_REGIONS.length,width:.055}));
+  }
+  function bridgeDistance(lat,lon,link){
+    const a=LAND_REGIONS[link.from],b=LAND_REGIONS[link.to];
+    const mid=(a.lat+b.lat)/2,cos=Math.cos(mid);
+    const bx=wrapLon(b.lon-a.lon)*cos,by=b.lat-a.lat;
+    const px=wrapLon(lon-a.lon)*cos,py=lat-a.lat;
+    const denom=bx*bx+by*by||1;
+    const t=clamp((px*bx+py*by)/denom,0,1);
+    return Math.hypot(px-bx*t,py-by*t);
+  }
+  function isLandPoint(lat,lon){
+    for(let i=0;i<LAND_REGIONS.length;i++){
+      const local=regionLocal(lat,lon,i),region=LAND_REGIONS[i];
+      if((local.x/region.rx)**2+(local.y/region.ry)**2<=1)return true;
+    }
+    return bridgeLinks().some(link=>bridgeDistance(lat,lon,link)<=link.width);
+  }
+  function randomLandPoint(rng){
+    for(let tries=0;tries<900;tries++){
+      const lat=(rng()-.5)*1.12,lon=(rng()*2-1)*Math.PI;
+      if(isLandPoint(lat,lon))return {lat,lon};
+    }
+    const index=Math.floor(rng()*LAND_REGIONS.length),region=LAND_REGIONS[index];
+    return {lat:region.lat+(rng()-.5)*.24,lon:wrapLon(region.lon+(rng()-.5)*.3)};
+  }
+  function regionPoint(index,offsetLat,offsetLon){
+    const region=LAND_REGIONS[index];
+    return {lat:region.lat+(Number(offsetLat)||0),lon:wrapLon(region.lon+(Number(offsetLon)||0))};
+  }
+  function lerpGeo(a,b,t){
+    return {lat:a.lat+(b.lat-a.lat)*t,lon:a.lon+wrapLon(b.lon-a.lon)*t};
+  }
+  function nearestNextRegion(from,to){
+    const count=LAND_REGIONS.length;
+    const clockwise=(to-from+count)%count,anticlockwise=(from-to+count)%count;
+    return (from+(clockwise<=anticlockwise?1:-1)+count)%count;
+  }
+  function residentPosition(resident,now){
+    if(resident.walk){
+      const walk=resident.walk,raw=clamp((now-walk.startedAt)/walk.duration,0,1);
+      const from={lat:walk.fromLat,lon:walk.fromLon};
+      const to={lat:walk.toLat,lon:walk.toLon};
+      let pos;
+      if(walk.fromRegion===walk.toRegion){
+        const eased=raw*raw*(3-2*raw);
+        pos=lerpGeo(from,to,eased);
+      }else{
+        const fromCenter=LAND_REGIONS[walk.fromRegion],toCenter=LAND_REGIONS[walk.toRegion];
+        if(raw<.2)pos=lerpGeo(from,fromCenter,(raw/.2));
+        else if(raw<.8)pos=lerpGeo(fromCenter,toCenter,(raw-.2)/.6);
+        else pos=lerpGeo(toCenter,to,(raw-.8)/.2);
+      }
+      if(raw>=1){
+        resident.region=walk.toRegion;
+        resident.offsetLat=walk.toOffsetLat;
+        resident.offsetLon=walk.toOffsetLon;
+        resident.walk=null;
+        resident.lat=to.lat;resident.lon=to.lon;
+        resident.nextMoveAt=now+rand(2200,7600);
+        return {lat:to.lat,lon:to.lon,arrived:true};
+      }
+      return {lat:pos.lat,lon:pos.lon,arrived:false};
+    }
+    const home=regionPoint(resident.region,resident.offsetLat,resident.offsetLon);
+    const idle=Math.sin(now/2800+resident.phase)*.0035;
+    return {lat:home.lat+idle,lon:wrapLon(home.lon+Math.cos(now/3400+resident.phase)*.004),arrived:false};
+  }
+  function startResidentWalk(resident,fromPos,targetRegion,targetOffset,now){
+    const target=regionPoint(targetRegion,targetOffset.lat,targetOffset.lon);
+    const fun=resident.traits.fun||3,gloom=resident.traits.gloom||1;
+    const duration=rand(7000,15000)*(1.12-fun*.055+gloom*.025);
+    resident.walk={
+      fromRegion:resident.region,toRegion:targetRegion,fromLat:fromPos.lat,fromLon:fromPos.lon,
+      toLat:target.lat,toLon:target.lon,toOffsetLat:targetOffset.lat,toOffsetLon:targetOffset.lon,
+      startedAt:now,duration:clamp(duration,5200,17500)
+    };
+    resident.nextMoveAt=now+duration+rand(3500,10000);
+  }
+  function localOffset(regionIndex,rng){
+    const region=LAND_REGIONS[regionIndex];
+    for(let i=0;i<60;i++){
+      const lat=(rng()-.5)*.3,lon=(rng()-.5)*.38;
+      const pos=regionPoint(regionIndex,lat,lon);
+      if(isLandPoint(pos.lat,pos.lon))return {lat,lon};
+    }
+    return {lat:(rng()-.5)*.15,lon:(rng()-.5)*.18};
+  }
+  function chooseResidentMood(resident,nearbyCount){
+    const t=resident.traits||{},pool=[];
+    const add=(value,emojis)=>{for(let i=0;i<value;i++)pool.push(...emojis);};
+    add(t.sociability||1,nearbyCount?['💬','💛','👋']:['👀','🌱']);
+    add(t.curiosity||1,['🔎','✨','🧐']);
+    add(t.fun||1,['😄','🎈','🤸']);
+    add(t.gloom||1,['☁️','😶','💤']);
+    add(t.weirdness||1,['🌀','👽','🍄','🛸']);
+    resident.moodEmoji=pick(pool.length?pool:['🌿']);
+    resident.moodUntil=Date.now()+rand(2600,4200);
+    resident.nextMoodAt=Date.now()+rand(8500,19000);
+  }
+  function updateResidentBehaviour(planet,now){
+    const records=planet.residents.map(resident=>({resident,pos:residentPosition(resident,now)}));
+    let changed=false;
+    records.forEach(record=>{
+      const r=record.resident,t=r.traits||{};
+      if(record.pos.arrived)changed=true;
+      const nearby=records.filter(other=>other.resident!==r&&other.resident.region===r.region).length;
+      if(now>=r.nextMoodAt){chooseResidentMood(r,nearby);changed=true;}
+      if(r.walk||now<r.nextMoveAt)return;
+
+      const sociability=t.sociability||1,curiosity=t.curiosity||1,fun=t.fun||1,gloom=t.gloom||1,weirdness=t.weirdness||1;
+      const friends=records.filter(other=>other.resident!==r&&other.resident.name&&other.resident.region!==undefined);
+      let targetRegion=r.region,targetOffset=null;
+      const wantsCompany=sociability>=4&&gloom<=3&&friends.length>0&&Math.random()<(.48+sociability*.08);
+      if(wantsCompany){
+        const friend=pick(friends);
+        targetRegion=friend.resident.region===r.region?r.region:nearestNextRegion(r.region,friend.resident.region);
+        if(targetRegion===friend.resident.region){
+          targetOffset={lat:clamp(friend.resident.offsetLat+rand(-.035,.035),-.15,.15),lon:clamp(friend.resident.offsetLon+rand(-.045,.045),-.17,.17)};
+        }else targetOffset=localOffset(targetRegion,Math.random);
+      }else if(sociability<=2||gloom>=4){
+        let best=-Infinity;
+        for(let i=0;i<22;i++){
+          const candidate=localOffset(r.region,Math.random),pos=regionPoint(r.region,candidate.lat,candidate.lon);
+          const score=friends.reduce((sum,friend)=>{
+            if(friend.resident.region!==r.region)return sum+1;
+            const other=regionPoint(friend.resident.region,friend.resident.offsetLat,friend.resident.offsetLon);
+            return sum+Math.hypot(wrapLon(pos.lon-other.lon)*Math.cos(pos.lat),pos.lat-other.lat);
+          },0);
+          if(score>best){best=score;targetOffset=candidate;}
+        }
+      }else if(curiosity>=4||weirdness>=4||Math.random()<fun*.065){
+        const direction=Math.random()<.5?1:-1;
+        targetRegion=(r.region+direction+LAND_REGIONS.length)%LAND_REGIONS.length;
+        targetOffset=localOffset(targetRegion,Math.random);
+      }else{
+        targetRegion=r.region;targetOffset=localOffset(targetRegion,Math.random);
+      }
+      startResidentWalk(r,record.pos,targetRegion,targetOffset||localOffset(targetRegion,Math.random),now);
+      changed=true;
+    });
+    if(changed)save();
+    return records;
   }
   function drawRing(ctx,cx,cy,rad,front){
     ctx.save();ctx.translate(cx,cy+rad*.08);ctx.rotate(-.12);ctx.scale(1,.24);ctx.beginPath();ctx.ellipse(0,0,rad*1.42,rad*1.42,0,front?Math.PI:0,front?Math.PI*2:Math.PI);
@@ -231,175 +460,191 @@
     const dpr=Math.min(2.5,window.devicePixelRatio||1),w=rect.width,h=rect.height,pw=Math.round(w*dpr),ph=Math.round(h*dpr);
     if(canvas.width!==pw||canvas.height!==ph){canvas.width=pw;canvas.height=ph;}
     const ctx=canvas.getContext('2d');ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
-    const p=current(),lev=steps(p,Date.now()),grass=owned('grass',p.cosmetics.grass).value,tree=owned('tree',p.cosmetics.tree).value;
+    const p=current(),now=Date.now(),growthMs=totalMs(p,now),lev=steps(p,now);
+    const grass=owned('grass',p.cosmetics.grass).value,tree=owned('tree',p.cosmetics.tree).value;
     const pattern=owned('pattern',p.cosmetics.pattern).value,decor=owned('decoration',p.cosmetics.decoration).value;
-    const cx=w/2,cy=h/2+5,rad=Math.min(w*.325,h*.405,166),f=features(p),seconds=time/1000;
+    const cx=w/2,cy=h/2+4,rad=Math.min(w*.325,h*.405,166),f=features(p),seconds=time/1000;
+    const waterRaw=clamp((growthMs/FULL_TIME-.045)/.88,0,1);
+    const waterProgress=waterRaw*waterRaw*(3-2*waterRaw);
+    const greenProgress=clamp(growthMs/FULL_TIME,0,1);
+    const landTones=['#b5a080','#c1a982','#ae9a7a','#bca17c','#9c9078'];
+    const greenTones=['#547e3e','#6e9149','#82a354','#98ad62','#738f45'];
 
-    // Мягкая атмосфера создаёт внешний ореол и тонкий голубой лимб.
+    // Матовый шар: без падающей тени под планетой и без внешней атмосферы.
     ctx.save();
-    const halo=ctx.createRadialGradient(cx-rad*.12,cy-rad*.12,rad*.78,cx,cy,rad*1.48);
-    halo.addColorStop(0,'rgba(96,190,207,0)');halo.addColorStop(.72,'rgba(106,202,218,.055)');
-    halo.addColorStop(.88,'rgba(125,215,226,.14)');halo.addColorStop(1,'rgba(125,215,226,0)');
-    ctx.fillStyle=halo;ctx.beginPath();ctx.arc(cx,cy,rad*1.48,0,Math.PI*2);ctx.fill();
-    ctx.strokeStyle='rgba(138,218,230,.16)';ctx.lineWidth=7;ctx.shadowColor='#69d6e8';ctx.shadowBlur=18;
-    ctx.beginPath();ctx.arc(cx,cy,rad*1.035,0,Math.PI*2);ctx.stroke();ctx.restore();
-    if(decor==='rings')drawRing(ctx,cx,cy,rad,false);
+    const planetBase=ctx.createRadialGradient(cx-rad*.37,cy-rad*.47,rad*.03,cx+rad*.08,cy+rad*.08,rad*1.22);
+    planetBase.addColorStop(0,'#c7b99f');planetBase.addColorStop(.44,'#a99f8d');
+    planetBase.addColorStop(.78,'#817f78');planetBase.addColorStop(1,'#5d6266');
+    ctx.fillStyle=planetBase;ctx.beginPath();ctx.arc(cx,cy,rad,0,Math.PI*2);ctx.fill();
+    ctx.save();ctx.beginPath();ctx.arc(cx,cy,rad-.5,0,Math.PI*2);ctx.clip();
 
-    // Объёмная тень и многослойная минеральная палитра.
-    ctx.save();ctx.fillStyle='rgba(3,8,24,.4)';ctx.beginPath();ctx.ellipse(cx,cy+rad*.91,rad*.78,rad*.14,0,0,Math.PI*2);ctx.fill();
-    const base=ctx.createRadialGradient(cx-rad*.38,cy-rad*.47,rad*.04,cx,cy,rad*1.12);
-    base.addColorStop(0,'#e7d7bd');base.addColorStop(.28,'#c7ad94');base.addColorStop(.61,'#9b8a85');base.addColorStop(.86,'#747582');base.addColorStop(1,'#414a66');
-    ctx.fillStyle=base;ctx.beginPath();ctx.arc(cx,cy,rad,0,Math.PI*2);ctx.fill();
-    ctx.save();ctx.beginPath();ctx.arc(cx,cy,rad-.4,0,Math.PI*2);ctx.clip();
+    // Океан постепенно проявляется на каменистой поверхности, а не возникает с самого начала.
+    if(waterProgress>0){
+      const ocean=ctx.createRadialGradient(cx-rad*.26,cy-rad*.4,rad*.02,cx,cy,rad*1.08);
+      ocean.addColorStop(0,'#9bb2b4');ocean.addColorStop(.48,'#78969c');ocean.addColorStop(1,'#587780');
+      ctx.globalAlpha=.92*waterProgress;ctx.fillStyle=ocean;ctx.fillRect(cx-rad,cy-rad,rad*2,rad*2);ctx.globalAlpha=1;
+      f.oceanTexture.forEach(dot=>{
+        const pt=project(dot.lat,dot.lon,p,cx,cy,rad);if(pt.z<=.06)return;
+        ctx.save();ctx.globalAlpha=waterProgress*(.035+dot.tone*.055);ctx.fillStyle=dot.tone>.5?'#d4e0d9':'#334f5d';
+        ctx.beginPath();ctx.arc(pt.x,pt.y,dot.size*pt.scale,0,Math.PI*2);ctx.fill();ctx.restore();
+      });
+    }
 
-    // Тон поверхности медленно переходит от камня к зелени.
-    if(lev>0){ctx.fillStyle=grass;ctx.globalAlpha=.08+(.22*lev/FULL_STEPS);ctx.beginPath();ctx.arc(cx,cy,rad,0,Math.PI*2);ctx.fill();ctx.globalAlpha=1;}
-
-    // Материки с неровной береговой линией, тенями и внутренними хребтами.
-    const landTones=['#987d70','#b38f72','#8c877f','#c0a184'];
-    f.landmasses.map(v=>({v,pt:project(v.lat,v.lon,p,cx,cy,rad)})).filter(o=>o.pt.z>.05).sort((a,b)=>a.pt.z-b.pt.z).forEach(({v,pt})=>{
-      const rw=rad*v.rx*pt.scale,rh=rad*v.ry*pt.scale;
-      ctx.save();ctx.translate(pt.x,pt.y);ctx.rotate(v.angle);
-      const points=30;ctx.beginPath();
-      for(let i=0;i<points;i++){
-        const angle=i/points*Math.PI*2,wobble=1+.095*Math.sin(angle*3+v.phase)+.055*Math.cos(angle*5-v.phase*.8)+.035*Math.sin(angle*7+v.tone);
-        const x=Math.cos(angle)*rw*wobble,y=Math.sin(angle)*rh*wobble;
-        if(i===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);
-      }
-      ctx.closePath();const green=v.step<=lev;
-      ctx.fillStyle=green?grass:landTones[v.tone];ctx.globalAlpha=green?.72:.78;
-      ctx.shadowColor='#1c2934';ctx.shadowBlur=4;ctx.fill();ctx.shadowBlur=0;
-      ctx.strokeStyle=green?'rgba(220,236,173,.34)':'rgba(242,218,184,.38)';ctx.lineWidth=Math.max(.65,rad*.006);ctx.stroke();
-      ctx.globalAlpha=.16;ctx.strokeStyle=green?'#e7f2c0':'#f3dfc5';ctx.lineWidth=Math.max(.7,rad*.008);
-      ctx.beginPath();ctx.moveTo(-rw*.55,-rh*.08);ctx.bezierCurveTo(-rw*.12,-rh*.48,rw*.12,rh*.32,rw*.57,-rh*.22);ctx.stroke();
-      ctx.beginPath();ctx.moveTo(-rw*.32,rh*.28);ctx.quadraticCurveTo(rw*.1,-rh*.08,rw*.42,rh*.24);ctx.stroke();
+    // Узкие мостики соединяют материки, чтобы все прогулки оставались на суше.
+    function drawBridgeLayer(color,layerScale,alpha){
+      ctx.save();ctx.strokeStyle=color;ctx.lineCap='round';ctx.lineJoin='round';ctx.globalAlpha=alpha;
+      bridgeLinks().forEach(link=>{
+        ctx.lineWidth=Math.max(4,rad*link.width*2*layerScale);
+        let active=false;ctx.beginPath();
+        for(let i=0;i<=36;i++){
+          const t=i/36,geo=lerpGeo(LAND_REGIONS[link.from],LAND_REGIONS[link.to],t);
+          const pt=project(geo.lat,geo.lon,p,cx,cy,rad);
+          if(pt.z>.015){if(!active){ctx.moveTo(pt.x,pt.y);active=true;}else ctx.lineTo(pt.x,pt.y);}
+          else active=false;
+        }
+        ctx.stroke();
+      });
+      ctx.restore();
+    }
+    drawBridgeLayer('#bca17e',1,1);
+    drawBridgeLayer('#9f8b68',.72,.9);
+    if(greenProgress>0)drawBridgeLayer(grass,.52,greenProgress*.94);
+    // Контуры материков: песчаная кромка, матовая земля и всё более плотная трава.
+    LAND_REGIONS.forEach((region,index)=>{
+      const centre=project(region.lat,region.lon,p,cx,cy,rad);
+      if(centre.z<-.42)return;
+      const shape=(shrink)=>{
+        ctx.beginPath();const count=56;
+        for(let i=0;i<=count;i++){
+          const a=i/count*Math.PI*2;
+          const noise=1+.075*Math.sin(a*3+region.phase)+.045*Math.cos(a*5-region.phase*.7)+.025*Math.sin(a*8+index);
+          const ex=Math.cos(a)*region.rx*rad*shrink*noise,ey=Math.sin(a)*region.ry*rad*shrink*noise;
+          const c=Math.cos(region.angle),s=Math.sin(region.angle),x=ex*c-ey*s,y=ex*s+ey*c;
+          const point={x:centre.x+x*centre.scale,y:centre.y+y*centre.scale};
+          if(i===0)ctx.moveTo(point.x,point.y);else ctx.lineTo(point.x,point.y);
+        }
+        ctx.closePath();
+      };
+      ctx.save();
+      shape(1.055);ctx.fillStyle='#d5bc92';ctx.globalAlpha=.97;ctx.fill();
+      ctx.strokeStyle='rgba(244,223,187,.8)';ctx.lineWidth=Math.max(1,rad*.012);ctx.stroke();
+      shape(.975);ctx.fillStyle=landTones[index%landTones.length];ctx.globalAlpha=1;ctx.fill();
+      if(greenProgress>0){shape(.94);ctx.fillStyle=grass;ctx.globalAlpha=.94*greenProgress;ctx.fill();}
+      shape(.985);ctx.strokeStyle='rgba(235,215,181,.74)';ctx.lineWidth=Math.max(1.1,rad*.014);ctx.globalAlpha=.85;ctx.stroke();
       ctx.restore();
     });
 
-    // Минеральные пятна и мхи постепенно проявляются по ходу роста.
-    f.terrain.map(v=>({v,pt:project(v.lat,v.lon,p,cx,cy,rad)})).filter(o=>o.pt.z>-.02).sort((a,b)=>a.pt.z-b.pt.z).forEach(({v,pt})=>{
-      const s=v.size*rad/145*pt.scale;ctx.save();ctx.translate(pt.x,pt.y);ctx.rotate(v.angle);
-      ctx.beginPath();ctx.ellipse(0,0,s,s*v.ratio,0,0,Math.PI*2);
-      ctx.fillStyle=v.step<=lev?grass:(v.tone>.5?'#d8c4a4':'#777982');ctx.globalAlpha=v.step<=lev?.33:.12;ctx.fill();
-      if(v.step<=lev){ctx.beginPath();ctx.ellipse(-s*.1,-s*.13,s*.38,s*.18,-.2,0,Math.PI*2);ctx.fillStyle='#eff0c8';ctx.globalAlpha=.12;ctx.fill();}
-      ctx.restore();
+    // Мелкая фактура на суше: плотные крапинки травы постепенно заполняют поверхность.
+    f.landTexture.forEach(dot=>{
+      const pt=project(dot.lat,dot.lon,p,cx,cy,rad);
+      if(pt.z<=.08||dot.step>lev)return;
+      const size=Math.max(.45,dot.size*pt.scale);
+      ctx.save();ctx.globalAlpha=.2+greenProgress*.45;ctx.fillStyle=greenTones[Math.floor(dot.tone*greenTones.length)%greenTones.length];
+      ctx.beginPath();ctx.arc(pt.x,pt.y,size,0,Math.PI*2);ctx.fill();ctx.restore();
     });
 
-    // Кратеры добавляют объём и читаются на голой планете.
-    f.craters.forEach(v=>{
-      const pt=project(v.lat,v.lon,p,cx,cy,rad);if(pt.z<.12)return;
-      const s=v.size*rad*pt.scale;ctx.save();ctx.translate(pt.x,pt.y);ctx.rotate(v.angle);ctx.scale(1,.62);
-      ctx.strokeStyle='rgba(74,65,68,'+(.12+v.depth*.18)+')';ctx.lineWidth=Math.max(1,s*.18);
-      ctx.beginPath();ctx.ellipse(0,0,s,s*.72,0,0,Math.PI*2);ctx.stroke();
-      ctx.strokeStyle='rgba(246,227,199,'+(.12+v.depth*.2)+')';ctx.lineWidth=Math.max(.8,s*.12);
-      ctx.beginPath();ctx.ellipse(-s*.12,-s*.1,s*.82,s*.58,0,Math.PI*.08,Math.PI*1.78);ctx.stroke();
-      ctx.fillStyle='rgba(47,54,70,.08)';ctx.beginPath();ctx.ellipse(s*.08,s*.1,s*.5,s*.31,0,0,Math.PI*2);ctx.fill();ctx.restore();
-    });
-
-    // Полярные шапки и мягкие геологические линии.
-    [-1,1].forEach(sign=>{
-      const pt=project(sign*1.31,0,p,cx,cy,rad);
-      if(pt.z>.08){ctx.save();ctx.translate(pt.x,pt.y);const cap=ctx.createRadialGradient(0,0,rad*.025,0,0,rad*.18);
-        cap.addColorStop(0,'rgba(250,246,225,.58)');cap.addColorStop(1,'rgba(250,246,225,0)');
-        ctx.fillStyle=cap;ctx.beginPath();ctx.ellipse(0,0,rad*.18*pt.scale,rad*.075*pt.scale,0,0,Math.PI*2);ctx.fill();ctx.restore();}
-    });
-    ctx.save();ctx.strokeStyle='rgba(230,213,181,.10)';ctx.lineWidth=1;
-    for(let i=-2;i<=2;i++){ctx.beginPath();ctx.ellipse(cx,cy+i*rad*.045,rad*.92,rad*(.16+Math.abs(i)*.035),-.06,0,Math.PI*2);ctx.stroke();}
-    ctx.restore();
-
+    // Узор поверхности наносится поверх океана и суши, но не закрывает их.
     if(pattern==='contours'||pattern==='waves'){
-      ctx.save();ctx.strokeStyle='#f4e8c9';ctx.globalAlpha=.13;ctx.lineWidth=1.2;
-      for(let i=-3;i<=3;i++){ctx.beginPath();
+      ctx.save();ctx.strokeStyle='#e7e1ca';ctx.globalAlpha=.11;ctx.lineWidth=1;
+      for(let i=-3;i<=3;i++){
+        ctx.beginPath();
         if(pattern==='contours')ctx.ellipse(cx+i*rad*.12,cy+i*rad*.035,rad*(.5+Math.abs(i)*.12),rad*(.19+Math.abs(i)*.04),-.18,0,Math.PI*2);
         else{ctx.moveTo(cx-rad,cy+i*rad*.14);ctx.bezierCurveTo(cx-rad*.35,cy+i*rad*.14-18,cx+rad*.25,cy+i*rad*.14+19,cx+rad,cy+i*rad*.14-3);}
         ctx.stroke();
       }ctx.restore();
     }else if(pattern==='dots'||pattern==='stars'){
-      f.pattern.forEach(v=>{const pt=project(v.lat,v.lon,p,cx,cy,rad);if(pt.z<.08)return;ctx.save();ctx.globalAlpha=.17+pt.z*.14;ctx.fillStyle='#fff0c4';ctx.beginPath();ctx.arc(pt.x,pt.y,v.size,0,Math.PI*2);ctx.fill();ctx.restore();});
+      f.pattern.forEach(v=>{const pt=project(v.lat,v.lon,p,cx,cy,rad);if(pt.z<.08)return;ctx.save();ctx.globalAlpha=.12+pt.z*.08;ctx.fillStyle='#e8e1c7';ctx.beginPath();ctx.arc(pt.x,pt.y,v.size,0,Math.PI*2);ctx.fill();ctx.restore();});
     }
 
-    // Кусты, деревья и выбранные украшения появляются только на освещённой стороне.
+    // Растительность и украшения создаются только в заранее проверенных точках суши.
     const objects=[];
     if(lev>=3)f.bushes.forEach(v=>{if(v.step<=lev)objects.push({type:'bush',v,pt:project(v.lat,v.lon,p,cx,cy,rad)});});
     if(lev>=6)f.trees.forEach(v=>{if(v.step<=lev)objects.push({type:'tree',v,pt:project(v.lat,v.lon,p,cx,cy,rad)});});
     if(decor==='mountains')f.ornaments.forEach(v=>objects.push({type:'mountain',v,pt:project(v.lat,v.lon,p,cx,cy,rad)}));
     if(decor==='flowers'&&lev>=1)f.ornaments.forEach(v=>objects.push({type:'flower',v,pt:project(v.lat,v.lon,p,cx,cy,rad)}));
     if(decor==='pearls')f.ornaments.forEach(v=>objects.push({type:'pearl',v,pt:project(v.lat,v.lon,p,cx,cy,rad)}));
-    objects.filter(o=>o.pt.z>.04).sort((a,b)=>a.pt.z-b.pt.z).forEach(o=>{
+    objects.filter(o=>o.pt.z>.05).sort((a,b)=>a.pt.z-b.pt.z).forEach(o=>{
       const pt=o.pt,s=o.v.size*rad/145*pt.scale;ctx.save();ctx.translate(pt.x,pt.y);
       if(o.type==='bush'){
-        ctx.fillStyle=grass;ctx.globalAlpha=.92;ctx.beginPath();ctx.ellipse(-s*.32,0,s*.58,s*.48,-.2,0,Math.PI*2);ctx.fill();
+        ctx.fillStyle=grass;ctx.globalAlpha=.95;ctx.beginPath();ctx.ellipse(-s*.32,0,s*.58,s*.48,-.2,0,Math.PI*2);ctx.fill();
         ctx.beginPath();ctx.ellipse(s*.25,-s*.16,s*.58,s*.55,.25,0,Math.PI*2);ctx.fill();
         ctx.beginPath();ctx.ellipse(s*.45,s*.13,s*.45,s*.38,0,0,Math.PI*2);ctx.fill();
-        ctx.fillStyle='rgba(244,241,199,.18)';ctx.beginPath();ctx.arc(-s*.22,-s*.28,s*.19,0,Math.PI*2);ctx.fill();
       }else if(o.type==='tree'){
-        ctx.globalAlpha=.94;ctx.strokeStyle='#76553f';ctx.lineWidth=Math.max(1.6,s*.2);ctx.lineCap='round';
+        ctx.globalAlpha=.96;ctx.strokeStyle='#76553f';ctx.lineWidth=Math.max(1.6,s*.2);ctx.lineCap='round';
         ctx.beginPath();ctx.moveTo(0,s*.45);ctx.lineTo(0,-s*.28);ctx.stroke();ctx.fillStyle=tree;
         ctx.beginPath();ctx.arc(-s*.27,-s*.22,s*.45,0,Math.PI*2);ctx.fill();
         ctx.beginPath();ctx.arc(s*.25,-s*.25,s*.48,0,Math.PI*2);ctx.fill();
         ctx.beginPath();ctx.arc(0,-s*.55,s*.52,0,Math.PI*2);ctx.fill();
-        ctx.fillStyle='rgba(255,244,197,.16)';ctx.beginPath();ctx.arc(-s*.28,-s*.53,s*.17,0,Math.PI*2);ctx.fill();
       }else if(o.type==='mountain'){
-        ctx.fillStyle='#c9b49b';ctx.globalAlpha=.82;ctx.beginPath();ctx.moveTo(-s,s*.3);
+        ctx.fillStyle='#c9b49b';ctx.globalAlpha=.84;ctx.beginPath();ctx.moveTo(-s,s*.3);
         ctx.quadraticCurveTo(-s*.85,-s*.65,-s*.18,-s*.48);ctx.quadraticCurveTo(s*.42,-s*.92,s,s*.3);ctx.closePath();ctx.fill();
-        ctx.fillStyle='#eee0bf';ctx.globalAlpha=.35;ctx.beginPath();ctx.ellipse(-s*.18,-s*.27,s*.35,s*.15,-.2,0,Math.PI*2);ctx.fill();
       }else if(o.type==='flower'){
         ctx.globalAlpha=.9;ctx.fillStyle='#f2d89e';for(let j=0;j<5;j++){const a=j*Math.PI*2/5;ctx.beginPath();ctx.arc(Math.cos(a)*s*.24,Math.sin(a)*s*.24,s*.23,0,Math.PI*2);ctx.fill();}
         ctx.fillStyle='#a77d44';ctx.beginPath();ctx.arc(0,0,s*.16,0,Math.PI*2);ctx.fill();
-      }else{const g=ctx.createRadialGradient(-s*.2,-s*.25,1,0,0,s);g.addColorStop(0,'#fff4d2');g.addColorStop(1,'#d6a86e');ctx.fillStyle=g;ctx.globalAlpha=.82;ctx.beginPath();ctx.arc(0,0,s*.48,0,Math.PI*2);ctx.fill();}
+      }else{
+        const g=ctx.createRadialGradient(-s*.2,-s*.25,1,0,0,s);g.addColorStop(0,'#fff4d2');g.addColorStop(1,'#d6a86e');
+        ctx.fillStyle=g;ctx.globalAlpha=.78;ctx.beginPath();ctx.arc(0,0,s*.48,0,Math.PI*2);ctx.fill();
+      }
       ctx.restore();
     });
 
+    // Жители перемещаются по соединённой суше, ищут друзей или выбирают уединённые места.
+    const residents=updateResidentBehaviour(p,now);
     hitTargets=[];
-    p.residents.forEach(r=>{
-      const wobble=Math.sin(seconds*.43+r.phase)*(r.wobble||.07);
-      const pt=project(r.lat+Math.cos(seconds*.65+r.phase)*.018,r.lon+(r.speed||.07)*seconds+wobble+Math.sin(seconds*.9+r.phase)*.018,p,cx,cy,rad);
-      if(pt.z<.15)return;const bob=Math.abs(Math.sin(seconds*2.4+r.phase))*2,size=Math.max(.65,rad/145)*pt.scale;
-      drawResident(ctx,r,pt.x,pt.y-bob,size,seconds);hitTargets.push({id:r.id,x:pt.x,y:pt.y-bob,radius:17*size,z:pt.z});
+    residents.forEach(({resident,pos})=>{
+      const pt=project(pos.lat,pos.lon,p,cx,cy,rad);if(pt.z<.12)return;
+      const moving=!!resident.walk,bob=Math.abs(Math.sin(seconds*(moving?3.5:1.6)+resident.phase))*(moving?2.3:.9);
+      const size=Math.max(.65,rad/145)*pt.scale;
+      drawResident(ctx,resident,pt.x,pt.y-bob,size,seconds,moving);
+      if(resident.moodUntil>now)drawMoodBubble(ctx,pt.x,pt.y-bob-7,resident.moodEmoji,size);
+      hitTargets.push({id:resident.id,x:pt.x,y:pt.y-bob,radius:17*size,z:pt.z});
     });
-    for(let i=0;i<hitTargets.length;i++)for(let j=i+1;j<hitTargets.length;j++){
-      const a=hitTargets[i],b=hitTargets[j],distance=Math.hypot(a.x-b.x,a.y-b.y);
-      if(distance<42&&distance>8){ctx.save();ctx.globalAlpha=.45;ctx.fillStyle='#ffe2a4';ctx.beginPath();ctx.arc((a.x+b.x)/2,(a.y+b.y)/2-12,1.8,0,Math.PI*2);ctx.fill();ctx.restore();}
-    }
-    ctx.restore(); // клип поверхности
-    ctx.restore(); // тело планеты
 
-    // Облака дрейфуют по сфере и вращаются вместе с континентами, оставаясь прозрачными.
-    ctx.save();ctx.beginPath();ctx.arc(cx,cy,rad*1.022,0,Math.PI*2);ctx.clip();
+    // Облака остаются тонкими и полупрозрачными, чтобы не перекрывать карту.
     f.clouds.forEach(cloud=>{
-      const lat=cloud.lat+Math.sin(seconds*.12+cloud.phase)*.012;
-      const lon=cloud.lon+cloud.speed*seconds;
-      const pt=project(lat,lon,p,cx,cy,rad*1.012);if(pt.z<.16)return;
+      const lat=cloud.lat+Math.sin(seconds*.12+cloud.phase)*.012,lon=cloud.lon+cloud.speed*seconds;
+      const pt=project(lat,lon,p,cx,cy,rad*1.008);if(pt.z<.2)return;
       const s=cloud.size*rad*pt.scale;
       ctx.save();ctx.translate(pt.x,pt.y);ctx.rotate(cloud.angle+p.rotation.y*.08);
-      ctx.fillStyle='#f5fbff';
-      ctx.globalAlpha=(.055+Math.min(.055,pt.z*.065))*(.8+.2*Math.sin(seconds*.15+cloud.phase));
+      ctx.fillStyle='#f5fbff';ctx.globalAlpha=.025+.018*pt.z;
       ctx.beginPath();ctx.ellipse(-s*.42,0,s*.62,s*.25,0,0,Math.PI*2);ctx.fill();
       ctx.beginPath();ctx.ellipse(0,-s*.07,s*.56,s*.34,0,0,Math.PI*2);ctx.fill();
-      ctx.beginPath();ctx.ellipse(s*.43,0,s*.66,s*.23,0,0,Math.PI*2);ctx.fill();
-      ctx.restore();
+      ctx.beginPath();ctx.ellipse(s*.43,0,s*.66,s*.23,0,0,Math.PI*2);ctx.fill();ctx.restore();
     });
-    ctx.restore();
-
-    // Голубой лимб, отражённый блик и глубокая мягкая тень.
-    ctx.save();ctx.beginPath();ctx.arc(cx,cy,rad*1.006,0,Math.PI*2);
-    ctx.strokeStyle='rgba(142,225,235,.28)';ctx.lineWidth=3.2;ctx.shadowColor='#6dd7e8';ctx.shadowBlur=15;ctx.stroke();
-    ctx.shadowBlur=0;ctx.beginPath();ctx.arc(cx,cy,rad,0,Math.PI*2);ctx.strokeStyle='rgba(255,239,201,.34)';ctx.lineWidth=1.1;ctx.stroke();
-    const shine=ctx.createRadialGradient(cx-rad*.42,cy-rad*.5,2,cx-rad*.35,cy-rad*.4,rad*.88);
-    shine.addColorStop(0,'rgba(255,255,255,.25)');shine.addColorStop(.45,'rgba(255,255,255,.055)');shine.addColorStop(1,'rgba(255,255,255,0)');
-    ctx.fillStyle=shine;ctx.beginPath();ctx.arc(cx,cy,rad,0,Math.PI*2);ctx.fill();
-    const shade=ctx.createRadialGradient(cx+rad*.48,cy+rad*.35,rad*.12,cx+rad*.48,cy+rad*.35,rad*.9);
-    shade.addColorStop(0,'rgba(10,22,47,0)');shade.addColorStop(1,'rgba(10,22,47,.23)');
-    ctx.fillStyle=shade;ctx.beginPath();ctx.arc(cx,cy,rad,0,Math.PI*2);ctx.fill();ctx.restore();
-    if(decor==='rings')drawRing(ctx,cx,cy,rad,true);
+    ctx.restore(); // клип сферы
+    if(decor==='rings'){ctx.save();drawRing(ctx,cx,cy,rad,true);ctx.restore();}
   }
   function preview(r){const c=$('#residentPreview'),ctx=c.getContext('2d');ctx.clearRect(0,0,120,120);const g=ctx.createLinearGradient(0,0,120,120);g.addColorStop(0,'#fff8df');g.addColorStop(1,'#e8e8d0');ctx.fillStyle=g;ctx.beginPath();ctx.arc(60,60,54,0,Math.PI*2);ctx.fill();drawResident(ctx,r,60,58,2.45,0);}
   let dialogId=null,dialogPending=false;
   function openResident(r,pending){
-    dialogId=r.id;dialogPending=pending;$('#residentDialogKicker').textContent=pending?'НОВЫЙ ЖИТЕЛЬ':'КАРТОЧКА ЖИТЕЛЯ';$('#residentDialogTitle').textContent=pending?'Кто это у нас?':(r.name||'Твой житель');
-    $('#residentPersonality').textContent=r.personality+' — '+r.personalityText;$('#residentPattern').textContent='Цвет и узор: '+r.patternName.toLowerCase()+'. Внешность сохраняется именно такой.';
-    $('#residentName').value=r.name||'';$('#residentPlanetRow').hidden=!pending;$('#residentNoSpace').hidden=true;$('#saveResidentButton').disabled=false;$('#saveResidentButton').textContent=pending?'Поселить жителя':'Сохранить имя';
-    if(pending){const select=$('#residentPlanetSelect'),available=data.planets.filter(p=>p.residents.length<MAX_RESIDENTS);select.innerHTML='';available.forEach(p=>{const o=document.createElement('option');o.value=String(p.id);o.textContent=p.name+' · '+p.residents.length+'/10';select.append(o);});if(!available.length){$('#residentNoSpace').hidden=false;$('#saveResidentButton').disabled=true;}}
+    ensureResidentProfile(r);
+    dialogId=r.id;dialogPending=pending;
+    $('#residentDialogKicker').textContent=pending?'НОВЫЙ ЖИТЕЛЬ':'КАРТОЧКА ЖИТЕЛЯ';
+    $('#residentDialogTitle').textContent=pending?'Кто это у нас?':(r.name||'Твой житель');
+    const traitsHost=$('#residentTraits');traitsHost.textContent='';
+    TRAIT_META.forEach(meta=>{
+      const value=r.traits[meta.key];
+      const row=document.createElement('div');row.className='resident-trait-row';
+      const top=document.createElement('div');top.className='resident-trait-top';
+      const label=document.createElement('span');label.textContent=meta.label;
+      const score=document.createElement('strong');score.textContent=value+'/5';
+      top.append(label,score);
+      const meter=document.createElement('div');meter.className='resident-trait-meter';
+      for(let i=1;i<=5;i++){const pip=document.createElement('i');pip.className=i<=value?'filled':'';meter.append(pip);}
+      row.append(top,meter);traitsHost.append(row);
+    });
+    $('#residentPattern').textContent='Цвет и узор: '+r.patternName.toLowerCase()+'. Внешность сохраняется именно такой.';
+    $('#residentName').value=r.name||'';
+    $('#residentPlanetRow').hidden=!pending;
+    $('#residentNoSpace').hidden=true;
+    $('#saveResidentButton').disabled=false;
+    $('#saveResidentButton').textContent=pending?'Поселить жителя':'Сохранить имя';
+    if(pending){
+      const select=$('#residentPlanetSelect'),available=data.planets.filter(p=>p.residents.length<MAX_RESIDENTS);
+      select.innerHTML='';
+      available.forEach(p=>{const o=document.createElement('option');o.value=String(p.id);o.textContent=p.name+' · '+p.residents.length+'/10';select.append(o);});
+      if(!available.length){$('#residentNoSpace').hidden=false;$('#saveResidentButton').disabled=true;}
+    }
     preview(r);$('#residentDialog').showModal();setTimeout(()=>$('#residentName').focus(),80);
   }
   function openPending(){if(data.pendingResidents.length)openResident(data.pendingResidents[0],true);}

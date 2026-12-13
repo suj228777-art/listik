@@ -67,7 +67,20 @@
     if(!Array.isArray(d.pendingResidents))d.pendingResidents=[];
     // Сохраняем уже заработанную долю роста при переходе с прежних 3 часов на 14.
     const growthVersion=Number(d.growthVersion)||1;
-    if(growthVersion<2)d.planets.forEach(p=>{p.focusMs=Math.round(Math.max(0,Number(p.focusMs)||0)*(FULL_TIME/(3*60*60*1000)));});
+    if(growthVersion<2){
+      const oldMatureAt=3*60*60*1000;
+      const now=Date.now();
+      d.planets.forEach(p=>{
+        const wasRunning=Number(p.activeSince)>0;
+        const oldTotal=Math.max(0,Number(p.focusMs)||0)+(wasRunning?Math.max(0,now-Number(p.activeSince)):0);
+        // Старые первые 3 часа растягиваем до 14 часов; время после зрелости переносим без потерь.
+        const migrated=oldTotal<=oldMatureAt
+          ? oldTotal*(FULL_TIME/oldMatureAt)
+          : FULL_TIME+(oldTotal-oldMatureAt);
+        p.focusMs=Math.round(migrated);
+        p.activeSince=wasRunning?now:null;
+      });
+    }
     d.growthVersion=2;
     d.inventory=d.inventory||{};Object.keys(DEFAULTS).forEach(k=>{if(!Array.isArray(d.inventory[k])||!d.inventory[k].length)d.inventory[k]=DEFAULTS[k].slice();});
     d.planets.forEach(p=>{p.focusMs=Math.max(0,Number(p.focusMs)||0);p.activeSince=Number(p.activeSince)||null;p.nextUnlocked=!!p.nextUnlocked;p.residents=Array.isArray(p.residents)?p.residents:[];p.residents.forEach(ensureResidentEyeColor);p.rotation=Object.assign({x:-.18,y:0},p.rotation||{});p.cosmetics=Object.assign({grass:'grass-default',tree:'tree-default',pattern:'pattern-default',decoration:'decoration-default'},p.cosmetics||{});if(!p.seed)p.seed=Math.floor(Math.random()*0x7fffffff);});

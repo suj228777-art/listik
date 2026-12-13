@@ -258,7 +258,7 @@
   <dialog id="residentDialog" class="planet-dialog">
     <form id="residentForm" method="dialog">
       <div class="planet-dialog-top"><div><p class="planet-mini-label" id="residentDialogKicker">НОВЫЙ ЖИТЕЛЬ</p><h2 id="residentDialogTitle">Кто это у нас?</h2></div><button type="button" class="planet-close-small" id="closeResidentDialog" aria-label="Закрыть">×</button></div>
-      <div class="resident-profile"><canvas id="residentPreview" width="120" height="120" aria-hidden="true"></canvas><div><p class="resident-personality" id="residentPersonality"></p><p class="resident-pattern" id="residentPattern"></p></div></div>
+      <div class="resident-profile"><canvas id="residentPreview" width="120" height="120" aria-hidden="true"></canvas><div class="resident-profile-info"><div id="residentTraits" class="resident-traits" aria-label="Характер жителя"></div><p class="resident-pattern" id="residentPattern"></p></div></div>
       <label class="resident-name-label">Как его зовут?<input id="residentName" maxlength="24" placeholder="Придумай имя…" autocomplete="off" required></label>
       <label id="residentPlanetRow" class="resident-planet-label">На какой планете он будет жить?<select id="residentPlanetSelect"></select></label>
       <p class="resident-no-space" id="residentNoSpace" hidden>На всех планетах уже по 10 жителей. Когда откроешь новый мир, сможешь поселить его там.</p>

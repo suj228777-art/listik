@@ -41,6 +41,17 @@
   const rand=(a,b)=>a+Math.random()*(b-a), pick=a=>a[Math.floor(Math.random()*a.length)];
   const makeId=s=>s+'-'+Date.now().toString(36)+'-'+Math.floor(Math.random()*0xffffff).toString(36);
   const hsl=(h,s,l)=>'hsl('+Math.round(h)+' '+Math.round(s)+'% '+Math.round(l)+'%)';
+  // Цвет глаз подбирается контрастно к светлоте тела.
+  const DARK_BODY_EYES=['#dff7ff','#ffddec','#e8ddff','#e1ffed','#ffe8cf'];
+  const LIGHT_BODY_EYES=['#142b58','#302044','#3b281d','#173b46','#31283d'];
+  const eyeColorForLightness=(lightness)=>pick(lightness<52?DARK_BODY_EYES:LIGHT_BODY_EYES);
+  const storedLightness=(color)=>{
+    const match=String(color||'').match(/hsl\(\s*[-\d.]+\s+[-\d.]+%\s+([-\d.]+)%\s*\)/i);
+    return match?Number(match[1]):48;
+  };
+  const ensureResidentEyeColor=(resident)=>{
+    if(!resident.eyeColor)resident.eyeColor=eyeColorForLightness(storedLightness(resident.color));
+  };
   const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');};
   const seeded=seed=>()=>{seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return ((t^t>>>14)>>>0)/4294967296;};
   const fmt=ms=>{const t=Math.max(0,Math.floor(ms/1000)),h=Math.floor(t/3600),m=Math.floor(t%3600/60),s=t%60,p=v=>String(v).padStart(2,'0');return p(h)+':'+p(m)+':'+p(s);};
@@ -55,12 +66,15 @@
     if(!Array.isArray(d.planets))d.planets=[];if(!d.planets.length)d.planets.push(newPlanet(1));
     if(!Array.isArray(d.pendingResidents))d.pendingResidents=[];
     d.inventory=d.inventory||{};Object.keys(DEFAULTS).forEach(k=>{if(!Array.isArray(d.inventory[k])||!d.inventory[k].length)d.inventory[k]=DEFAULTS[k].slice();});
-    d.planets.forEach(p=>{p.focusMs=Math.max(0,Number(p.focusMs)||0);p.activeSince=Number(p.activeSince)||null;p.nextUnlocked=!!p.nextUnlocked;p.residents=Array.isArray(p.residents)?p.residents:[];p.rotation=Object.assign({x:-.18,y:0},p.rotation||{});p.cosmetics=Object.assign({grass:'grass-default',tree:'tree-default',pattern:'pattern-default',decoration:'decoration-default'},p.cosmetics||{});if(!p.seed)p.seed=Math.floor(Math.random()*0x7fffffff);});
+    d.planets.forEach(p=>{p.focusMs=Math.max(0,Number(p.focusMs)||0);p.activeSince=Number(p.activeSince)||null;p.nextUnlocked=!!p.nextUnlocked;p.residents=Array.isArray(p.residents)?p.residents:[];p.residents.forEach(ensureResidentEyeColor);p.rotation=Object.assign({x:-.18,y:0},p.rotation||{});p.cosmetics=Object.assign({grass:'grass-default',tree:'tree-default',pattern:'pattern-default',decoration:'decoration-default'},p.cosmetics||{});if(!p.seed)p.seed=Math.floor(Math.random()*0x7fffffff);});
+    d.pendingResidents.forEach(ensureResidentEyeColor);
     if(!d.planets.some(p=>p.id===d.currentId))d.currentId=d.planets[0].id;
     d.nextId=Math.max(Number(d.nextId)||1,...d.planets.map(p=>(Number(p.id)||0)+1));
     return d;
   }
   const data=load(), save=()=>{try{localStorage.setItem(STORE,JSON.stringify(data));}catch{}};
+  // Миграция старых жителей: однажды назначаем им контрастный цвет точек-глаз.
+  save();
   const current=()=>data.planets.find(p=>p.id===data.currentId)||data.planets[0];
   const running=()=>data.planets.find(p=>p.activeSince);
   const totalMs=(p,now)=>p.focusMs+(p.activeSince?Math.max(0,(now||Date.now())-p.activeSince):0);
@@ -118,9 +132,10 @@
   }
 
   function makeResident(){
-    const hue=rand(0,360),pattern=pick(RESIDENT_PATTERNS),personality=pick(PERSONALITIES),other=(hue+rand(95,235))%360,marks=[];
+    const hue=rand(0,360),lightness=rand(38,68),saturation=rand(48,78),pattern=pick(RESIDENT_PATTERNS),personality=pick(PERSONALITIES),other=(hue+rand(95,235))%360,marks=[];
+    const bodyColor=hsl(hue,saturation,lightness),eyeColor=eyeColorForLightness(lightness);
     for(let i=0;i<9;i++)marks.push({x:rand(-5.4,5.4),y:rand(-5.8,5.8),r:rand(.7,1.7),a:rand(0,Math.PI*2)});
-    return {id:makeId('resident'),name:'',color:hsl(hue,rand(48,78),rand(38,68)),patternColor:hsl(other,rand(45,80),rand(33,72)),shape:pick(SHAPES),pattern:pattern[0],patternName:pattern[1],patternMarks:marks,personality:personality[0],personalityText:personality[1],lat:rand(-.48,.48),lon:rand(-Math.PI,Math.PI),phase:rand(0,Math.PI*2),wobble:rand(.04,.12),speed:rand(-.12,.12),scale:rand(.86,1.14)};}
+    return {id:makeId('resident'),name:'',color:bodyColor,eyeColor,patternColor:hsl(other,rand(45,80),rand(33,72)),shape:pick(SHAPES),pattern:pattern[0],patternName:pattern[1],patternMarks:marks,personality:personality[0],personalityText:personality[1],lat:rand(-.48,.48),lon:rand(-Math.PI,Math.PI),phase:rand(0,Math.PI*2),wobble:rand(.04,.12),speed:rand(-.12,.12),scale:rand(.86,1.14)};}
   document.addEventListener('listik:resident-reward',e=>{data.pendingResidents.push(makeResident());save();renderResidents();const n=e.detail&&e.detail.streak||1;toast('Награда за '+n+' '+plural(n,['день','дня','дней'])+' серии — новый житель! ✿');});
 
   function drawResident(ctx,r,x,y,scale,time){
@@ -148,11 +163,10 @@
       marks.forEach(m=>{ctx.beginPath();ctx.ellipse(m.x,m.y,m.r,m.r*.72,m.a,0,Math.PI*2);ctx.fill();});
     }
     ctx.restore();
-    // Глаза всегда контрастные, даже если тело почти чёрное.
-    ctx.fillStyle='#fff9e9';ctx.strokeStyle='#493a35';ctx.lineWidth=.85;ctx.beginPath();ctx.ellipse(-3.55,-1.7,2.35,3.05,-.08,0,Math.PI*2);ctx.fill();ctx.stroke();
-    ctx.beginPath();ctx.ellipse(3.55,-1.7,2.35,3.05,.08,0,Math.PI*2);ctx.fill();ctx.stroke();
-    ctx.fillStyle='#30252a';ctx.beginPath();ctx.arc(-3.1,-1.2,1.1,0,Math.PI*2);ctx.fill();ctx.beginPath();ctx.arc(4,-1.2,1.1,0,Math.PI*2);ctx.fill();
-    ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(-3.45,-1.65,.42,0,Math.PI*2);ctx.fill();ctx.beginPath();ctx.arc(3.65,-1.65,.42,0,Math.PI*2);ctx.fill();
+    // Глаза — только две маленькие точки. Их цвет заранее подобран по тону тела.
+    ctx.fillStyle=r.eyeColor||eyeColorForLightness(storedLightness(r.color));
+    ctx.beginPath();ctx.arc(-3.25,-1.65,1.75,0,Math.PI*2);ctx.fill();
+    ctx.beginPath();ctx.arc(3.25,-1.65,1.75,0,Math.PI*2);ctx.fill();
     ctx.strokeStyle='#59423c';ctx.lineWidth=.8;ctx.beginPath();ctx.arc(0,3.1,1.6,.18,Math.PI-.18);ctx.stroke();ctx.restore();
   }
 

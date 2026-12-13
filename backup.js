@@ -228,44 +228,69 @@
   }
 
   async function restoreBackup() {
-    if (!pendingBackup) return;
+    if (!pendingBackup) {
+      announce('Сначала выбери файл резервной копии и дождись проверки.', true);
+      return;
+    }
     const button = $('#confirmBackupImport');
+    const warning = dialog.querySelector('.backup-import-warning');
+    const backupToRestore = pendingBackup;
+    const fileName = pendingFileName;
+    const previous = {};
     button.disabled = true;
     button.textContent = 'Восстанавливаем…';
-
-    const previous = {};
-    Object.values(KEYS).forEach((key) => { previous[key] = localStorage.getItem(key); });
+    warning.textContent = 'Записываем данные на это устройство. Не закрывай Listik…';
 
     try {
+      Object.values(KEYS).forEach((key) => { previous[key] = localStorage.getItem(key); });
       Object.entries(KEYS).forEach(([name, key]) => {
         if (name === 'reminders') return;
-        const value = pendingBackup.data[name];
+        const value = backupToRestore.data[name];
         if (value === null) localStorage.removeItem(key);
         else localStorage.setItem(key, value);
       });
 
-      let remindersRestored = false;
-      if (pendingBackup.data.reminders === '1' && await canRestorePushPreference()) {
-        localStorage.setItem(KEYS.reminders, '1');
-        remindersRestored = true;
-      } else {
-        // Push-подписка и системное разрешение привязаны к устройству и не входят в файл.
-        localStorage.removeItem(KEYS.reminders);
+      // Сверяем запись с исходным файлом до перезапуска приложения.
+      Object.entries(KEYS).forEach(([name, key]) => {
+        if (name === 'reminders') return;
+        if (localStorage.getItem(key) !== backupToRestore.data[name]) {
+          throw new Error('Не удалось сохранить раздел «' + name + '». Перезапуск отменён.');
+        }
+      });
+      const restoredWorlds = JSON.parse(localStorage.getItem(KEYS.worlds) || 'null');
+      const expectedWorlds = JSON.parse(backupToRestore.data.worlds || 'null');
+      if (!restoredWorlds || !Array.isArray(restoredWorlds.planets) ||
+          !expectedWorlds || restoredWorlds.planets.length !== expectedWorlds.planets.length) {
+        throw new Error('Планеты не сохранились в хранилище устройства. Перезапуск отменён.');
       }
+
+      // Уведомления не должны задерживать восстановление остальных данных.
+      let remindersRestored = false;
+      if (backupToRestore.data.reminders === '1') {
+        try {
+          remindersRestored = await Promise.race([
+            canRestorePushPreference(),
+            new Promise(resolve => window.setTimeout(() => resolve(false), 1000))
+          ]);
+        } catch { remindersRestored = false; }
+      }
+      if (remindersRestored) localStorage.setItem(KEYS.reminders, '1');
+      else localStorage.removeItem(KEYS.reminders);
 
       try {
         sessionStorage.setItem(
           'listik-backup-restore-notice',
-          remindersRestored
-            ? 'Резервная копия «' + pendingFileName + '» восстановлена. Напоминания сохранены на этом устройстве.'
-            : 'Резервная копия «' + pendingFileName + '» восстановлена. Для push-напоминаний открой колокольчик и включи их на этом устройстве.'
+          'Резервная копия «' + fileName + '» восстановлена: ' +
+          restoredWorlds.planets.length + ' планеты и ' +
+          restoredWorlds.planets.reduce((n, p) => n + p.residents.length, 0) + ' жителей.'
         );
       } catch {}
-
-      dialog.close();
-      announce('Данные восстановлены. Перезапускаем Listik…');
+      warning.textContent = 'Готово! Сохранено ' + restoredWorlds.planets.length +
+        ' планеты и ' + restoredWorlds.planets.reduce((n, p) => n + p.residents.length, 0) +
+        ' жителей. Сейчас Listik перезапустится…';
+      announce('Данные проверены и сохранены. Перезапускаем Listik…');
       pendingBackup = null;
-      window.setTimeout(() => window.location.reload(), 450);
+      window.setTimeout(() => window.location.reload(), 1300);
     } catch (error) {
       Object.entries(previous).forEach(([key, value]) => {
         try {
@@ -274,9 +299,11 @@
         } catch {}
       });
       console.error(error);
-      announce('Не удалось восстановить данные. Текущий прогресс оставлен без изменений.', true);
+      warning.textContent = error && error.message ? error.message :
+        'Не удалось восстановить данные. Текущий прогресс оставлен без изменений.';
+      announce(warning.textContent, true);
       button.disabled = false;
-      button.textContent = 'Заменить данные';
+      button.textContent = 'Повторить восстановление';
     }
   }
 

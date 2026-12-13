@@ -30,6 +30,7 @@
       total: tasks.length,
       done: tasks.filter((t) => t.done).length,
       streak: (s && s.streak) || 0,
+      lit: !!(s && s.sealedDate === localToday()),
     };
   }
 
@@ -105,7 +106,7 @@
       }
       await post('/subscribe', { subscription: sub.toJSON(), tz: tz(), state: snapshot() });
       setOn(true);
-      hint('Готово! Листик напомнит в 11:00, 17:00, 19:00, 21:00 и 23:00, пока есть невыполненные дела. 🌱');
+      hint('Готово! Листик напомнит в 11:00, 17:00, 19:00, 21:00 и 23:00, пока не зажжён сегодняшний свет. 🌱');
     } catch (e) {
       console.error(e);
       setOn(false);

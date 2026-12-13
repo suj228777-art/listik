@@ -5,7 +5,9 @@
   const storageKey = 'listik-pwa-v1';
   let state;
   try { state = JSON.parse(localStorage.getItem(storageKey)) || null; } catch { state = null; }
-  if (!state) state = {tasks:[], streak:0, lastDate:today(), sealedDate:null, chat:[], streakSeriesIndex:0, streakSeriesMilestones:[]};
+  if (!state) state = {tasks:[], streak:0, lastDate:today(), sealedDate:null, streakSeriesIndex:0, streakSeriesMilestones:[]};
+  delete state.chat;
+  localStorage.removeItem('listik-brain-v1');
   if (!Number.isInteger(state.streakSeriesIndex)) state.streakSeriesIndex=0;
   if (!Array.isArray(state.streakSeriesMilestones)) state.streakSeriesMilestones=[];
   function save(){ localStorage.setItem(storageKey, JSON.stringify(state)); if(window.listikSync) window.listikSync(); }
@@ -58,49 +60,10 @@
   $('#copyTask').addEventListener('click',async()=>{const t=state.tasks.find(x=>x.id===menuTaskId);if(t){try{await navigator.clipboard.writeText(t.text);$('#copyTask').textContent='✓　Скопировано';setTimeout(()=>$('#copyTask').textContent='▢　Скопировать текст',1200)}catch{window.prompt('Скопируй текст задачи:',t.text)}}taskMenu.hidden=true;});
   $('#deleteTask').addEventListener('click',()=>{state.tasks=state.tasks.filter(t=>t.id!==menuTaskId);save();taskMenu.hidden=true;render();});
   document.addEventListener('click',e=>{if(!taskMenu.hidden&&!taskMenu.contains(e.target))taskMenu.hidden=true;});
-  const messages=[
-    'Давай уменьшим задачу до совсем крошечного шага. Что можно сделать за две минуты? 🌱',
-    'Не нужно ждать идеального настроения. Иногда желание приходит уже после начала. Попробуем начать с малого?',
-    'Похоже, сейчас тебе непросто. Можно немного выдохнуть и выбрать только самое важное. Остальное подождёт.',
-    'Давай без огромного списка: выбери одну вещь, которая сделает сегодняшний день чуточку легче.',
-    'Ты не обязан быть продуктивным каждую минуту. Отдых тоже часть заботы о себе. 🍃',
-    'Хорошая идея — разбить это на три шага: подготовиться, сделать самую простую часть и остановиться на минутку.'
-  ];
-  function replyFor(input){
-    const s=input.toLowerCase();
-    if(/привет|здравств|хай|hello/.test(s))return 'Привет-привет! 🍃 Рад снова тебя видеть. Как проходит день?';
-    if(/план|распис|организ|успеть/.test(s))return 'Давай составим мягкий план. 1) Выбери одну обязательную вещь. 2) Добавь одну небольшую. 3) Оставь место для отдыха. Что сегодня самое важное?';
-    if(/трудно|лень|начать|прокраст|не могу/.test(s))return messages[0];
-    if(/устал|устала|отдых|сил нет/.test(s))return 'Тогда, возможно, сейчас нужен не рывок, а передышка. Можно выбрать самый лёгкий вариант задачи или перенести необязательное. Какой отдых тебе сейчас подошёл бы?';
-    if(/груст|плохо|тревож|страшно|пережив/.test(s))return 'Мне жаль, что день ощущается таким тяжёлым. Не обязательно сразу всё исправлять. Можешь рассказать, что больше всего занимает мысли — я помогу спокойно это разобрать.';
-    if(/спасибо|получилось|сделал|сделала|готово/.test(s))return 'Это здорово! Заметь этот маленький результат — он тоже считается. ✨';
-    if(/задач|список/.test(s))return 'Попробуй сформулировать задачу как конкретное действие: не «заняться комнатой», а «убрать книги со стола». Так начать гораздо проще.';
-    return messages[Math.floor(Math.random()*messages.length)];
-  }
-  function addMessage(text,who,store=true){const el=document.createElement('div');el.className='message '+(who==='user'?'user-message':'mascot-message');el.textContent=text;$('#chatMessages').append(el);$('#chatMessages').scrollTop=$('#chatMessages').scrollHeight;if(store){state.chat=state.chat||[];state.chat.push({text,who});if(state.chat.length>80)state.chat=state.chat.slice(-80);save();}}
-  if(state.chat&&state.chat.length){$('#chatMessages').innerHTML='';state.chat.forEach(m=>addMessage(m.text,m.who,false));}
-  const wait=(ms)=>new Promise(r=>setTimeout(r,ms));
-  function showTyping(){const el=document.createElement('div');el.className='message mascot-message typing';el.innerHTML='<i></i><i></i><i></i>';$('#chatMessages').append(el);$('#chatMessages').scrollTop=$('#chatMessages').scrollHeight;return el;}
-  function setChips(chips){
-    const box=document.querySelector('.quick-prompts');if(!chips||!chips.length)return;box.innerHTML='';
-    chips.forEach(c=>{const b=document.createElement('button');b.type='button';b.textContent=c.t;
-      b.addEventListener('click',()=>{if(c.go){const nav=document.querySelector('[data-view="'+c.go+'"]');if(nav)nav.click();}else sendChat(c.send);});
-      box.append(b);});
-  }
-  let chatChain=Promise.resolve();
-  async function respond(v){
-    let r;
-    try{r=window.ListikBrain.reply(v,{tasks:state.tasks,streak:state.streak});}catch{r={msgs:[replyFor(v)]};}
-    for(const m of r.msgs){const t=showTyping();await wait(380+Math.min(1300,m.length*16));t.remove();addMessage(m,'mascot');}
-    setChips(r.chips);
-  }
-  function sendChat(text){const v=text.trim();if(!v)return;addMessage(v,'user');$('#chatInput').value='';chatChain=chatChain.then(()=>respond(v)).catch(()=>{});}
-  $('#chatForm').addEventListener('submit',e=>{e.preventDefault();sendChat($('#chatInput').value);});
-  document.querySelectorAll('.quick-prompts button').forEach(b=>b.addEventListener('click',()=>sendChat(b.dataset.prompt)));
-  function showChat(){document.querySelector('[data-view="chatView"]').click();}
-  $('#mascotTap').addEventListener('click',showChat);
-  $('#mascotButton').addEventListener('click',()=>{const b=$('#mascotButton');b.classList.add('petted');$('#mascotMessage').textContent=['Ты молодец, что заглянул. Даже маленький шаг — уже движение.','Я здесь, чтобы напоминать: не нужно делать всё сразу.','Пусть сегодня будет достаточно просто попробовать.'][Math.floor(Math.random()*3)];setTimeout(()=>b.classList.remove('petted'),500);});
   document.querySelectorAll('.nav-item').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('.nav-item').forEach(x=>x.classList.toggle('active',x===b));document.querySelectorAll('.view').forEach(v=>v.classList.toggle('active',v.id===b.dataset.view));}));
+  const openBreathing=()=>document.querySelector('[data-view="breathView"]').click();
+  $('#mascotTap').addEventListener('click',openBreathing);
+  $('#mascotButton').addEventListener('click',openBreathing);
   const track=$('#sliderTrack'),thumb=$('#sliderThumb');let dragging=false,startY=0,progress=0;
   const THUMB_SPACE=74; // кнопка 58px + отступы 8px сверху и снизу
   const travel=()=>Math.max(1,track.clientHeight-THUMB_SPACE);
@@ -123,7 +86,6 @@
     setTimeout(()=>{
       panel.classList.add('just-lit');
       render(); // включает светлую тему, зажигает звёзды
-      $('#mascotMessage').textContent='Ура, свет зажжён! Сегодня ты сияешь ✨';
       $('#toastStreak').textContent=`Твоя серия: ${state.streak} ${plural(state.streak,['день','дня','дней'])}`;
       $('#successToast').classList.add('show');
     },750);

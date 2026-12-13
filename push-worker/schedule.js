@@ -55,8 +55,9 @@ export function decide(sub, now = new Date()) {
   // Если последняя синхронизация была не сегодня — считаем, что ничего не сделано.
   const total = Number(sub.total) || 0;
   const done = sub.date === p.date ? Number(sub.done) || 0 : 0;
+  const lit = sub.date === p.date && sub.lit === true;
 
-  if (total > 0 && done >= total) return { send: false, reason: 'all-done', slotKey };
+  if (lit) return { send: false, reason: 'light-lit', slotKey };
   if (total === 0 && SKIP_WHEN_EMPTY) return { send: false, reason: 'empty-list', slotKey };
 
   return { send: true, slotKey, hour, total, remaining: total - done, streak: Number(sub.streak) || 0 };
@@ -74,6 +75,10 @@ export function plural(n, forms) {
 // Тексты уведомлений в тоне Листика.
 export function buildMessage({ hour, total, remaining, streak }) {
   const left = `${remaining} ${plural(remaining, ['дело', 'дела', 'дел'])}`;
+
+  if (total > 0 && remaining === 0) {
+    return { title: 'Остался последний штрих ✨', body: 'Все дела выполнены! Зажги сегодняшний свет, чтобы отметить день и продолжить серию.' };
+  }
 
   if (total === 0) {
     return {

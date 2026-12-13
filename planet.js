@@ -187,16 +187,19 @@
   const cache=new Map();
   function features(p){
     if(cache.has(p.id))return cache.get(p.id);
-    // Вся география использует постоянный seed планеты: она не меняется после перезагрузки.
+    // Вся география создаётся из seed планеты и остаётся неизменной после перезапуска.
     const r=seeded(p.seed), rf=(a,b)=>a+r()*(b-a);
-    const point=()=>{const y=rf(-.87,.87);return {lat:Math.asin(y),lon:rf(-Math.PI,Math.PI)};};
+    const point=()=>{const y=rf(-.88,.88);return {lat:Math.asin(y),lon:rf(-Math.PI,Math.PI)};};
     const many=(n,more)=>Array.from({length:n},()=>Object.assign(point(),more()));
     const f={
-      terrain:many(92,()=>({size:rf(5.5,17),ratio:rf(.55,1.5),angle:rf(0,Math.PI),step:1+Math.floor(r()*FULL_STEPS),tone:r()})),
-      trees:many(47,()=>({step:6+Math.floor(r()*4),size:rf(4.5,8.5)})),
-      bushes:many(68,()=>({step:3+Math.floor(r()*7),size:rf(3.5,7.5)})),
-      ornaments:many(24,()=>({size:rf(4,11)})),
-      pattern:many(54,()=>({size:rf(1,2.4)}))
+      terrain:many(132,()=>({size:rf(5,18),ratio:rf(.48,1.55),angle:rf(0,Math.PI),step:1+Math.floor(r()*FULL_STEPS),tone:r()})),
+      landmasses:many(13,()=>({rx:rf(.12,.25),ry:rf(.075,.16),angle:rf(0,Math.PI*2),phase:rf(0,6.28),tone:Math.floor(r()*4),step:1+Math.floor(r()*FULL_STEPS)})),
+      craters:many(26,()=>({size:rf(.018,.052),angle:rf(0,Math.PI),depth:rf(.15,.55)})),
+      trees:many(58,()=>({step:6+Math.floor(r()*4),size:rf(4.5,9)})),
+      bushes:many(82,()=>({step:3+Math.floor(r()*7),size:rf(3.5,8)})),
+      ornaments:many(28,()=>({size:rf(4,12)})),
+      pattern:many(70,()=>({size:rf(1,2.4)})),
+      clouds:many(42,()=>({size:rf(.042,.088),angle:rf(0,Math.PI*2),speed:rf(.0025,.0065),phase:rf(0,6.28),stretch:rf(1.7,3.2)}))
     };
     cache.set(p.id,f);return f;
   }
@@ -210,29 +213,99 @@
     ctx.strokeStyle=front?'#f0d59a':'#cbb68f';ctx.globalAlpha=front?.72:.42;ctx.lineWidth=front?8:10;ctx.stroke();ctx.beginPath();ctx.ellipse(0,0,rad*1.29,rad*1.29,0,front?Math.PI:0,front?Math.PI*2:Math.PI);ctx.strokeStyle='#a4a2bd';ctx.globalAlpha=front?.35:.22;ctx.lineWidth=3;ctx.stroke();ctx.restore();
   }
   function drawPlanet(time){
-    if(!view.classList.contains('active'))return;const rect=canvas.getBoundingClientRect();if(!rect.width||!rect.height)return;
+    if(!view.classList.contains('active'))return;
+    const rect=canvas.getBoundingClientRect();if(!rect.width||!rect.height)return;
     const dpr=Math.min(2.5,window.devicePixelRatio||1),w=rect.width,h=rect.height,pw=Math.round(w*dpr),ph=Math.round(h*dpr);
     if(canvas.width!==pw||canvas.height!==ph){canvas.width=pw;canvas.height=ph;}
     const ctx=canvas.getContext('2d');ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
-    const p=current(),lev=steps(p,Date.now()),grass=owned('grass',p.cosmetics.grass).value,tree=owned('tree',p.cosmetics.tree).value,pattern=owned('pattern',p.cosmetics.pattern).value,decor=owned('decoration',p.cosmetics.decoration).value;
-    const cx=w/2,cy=h/2+5,rad=Math.min(w*.325,h*.405,166),f=features(p);
-    ctx.save();const glow=ctx.createRadialGradient(cx,cy,rad*.55,cx,cy,rad*1.55);glow.addColorStop(0,'rgba(255,215,151,.15)');glow.addColorStop(1,'rgba(255,215,151,0)');ctx.fillStyle=glow;ctx.beginPath();ctx.arc(cx,cy,rad*1.55,0,Math.PI*2);ctx.fill();ctx.restore();
+    const p=current(),lev=steps(p,Date.now()),grass=owned('grass',p.cosmetics.grass).value,tree=owned('tree',p.cosmetics.tree).value;
+    const pattern=owned('pattern',p.cosmetics.pattern).value,decor=owned('decoration',p.cosmetics.decoration).value;
+    const cx=w/2,cy=h/2+5,rad=Math.min(w*.325,h*.405,166),f=features(p),seconds=time/1000;
+
+    // Мягкая атмосфера создаёт внешний ореол и тонкий голубой лимб.
+    ctx.save();
+    const halo=ctx.createRadialGradient(cx-rad*.12,cy-rad*.12,rad*.78,cx,cy,rad*1.48);
+    halo.addColorStop(0,'rgba(96,190,207,0)');halo.addColorStop(.72,'rgba(106,202,218,.055)');
+    halo.addColorStop(.88,'rgba(125,215,226,.14)');halo.addColorStop(1,'rgba(125,215,226,0)');
+    ctx.fillStyle=halo;ctx.beginPath();ctx.arc(cx,cy,rad*1.48,0,Math.PI*2);ctx.fill();
+    ctx.strokeStyle='rgba(138,218,230,.16)';ctx.lineWidth=7;ctx.shadowColor='#69d6e8';ctx.shadowBlur=18;
+    ctx.beginPath();ctx.arc(cx,cy,rad*1.035,0,Math.PI*2);ctx.stroke();ctx.restore();
     if(decor==='rings')drawRing(ctx,cx,cy,rad,false);
 
-    ctx.save();ctx.fillStyle='rgba(3,8,24,.34)';ctx.beginPath();ctx.ellipse(cx,cy+rad*.91,rad*.77,rad*.13,0,0,Math.PI*2);ctx.fill();
-    const base=ctx.createRadialGradient(cx-rad*.36,cy-rad*.45,rad*.06,cx,cy,rad*1.08);base.addColorStop(0,'#e4d2ae');base.addColorStop(.52,'#b39b89');base.addColorStop(1,'#56546b');
+    // Объёмная тень и многослойная минеральная палитра.
+    ctx.save();ctx.fillStyle='rgba(3,8,24,.4)';ctx.beginPath();ctx.ellipse(cx,cy+rad*.91,rad*.78,rad*.14,0,0,Math.PI*2);ctx.fill();
+    const base=ctx.createRadialGradient(cx-rad*.38,cy-rad*.47,rad*.04,cx,cy,rad*1.12);
+    base.addColorStop(0,'#e7d7bd');base.addColorStop(.28,'#c7ad94');base.addColorStop(.61,'#9b8a85');base.addColorStop(.86,'#747582');base.addColorStop(1,'#414a66');
     ctx.fillStyle=base;ctx.beginPath();ctx.arc(cx,cy,rad,0,Math.PI*2);ctx.fill();
     ctx.save();ctx.beginPath();ctx.arc(cx,cy,rad-.4,0,Math.PI*2);ctx.clip();
-    ctx.fillStyle=grass;ctx.globalAlpha=lev/FULL_STEPS*.57;ctx.fillRect(cx-rad,cy-rad,rad*2,rad*2);ctx.globalAlpha=1;
-    f.terrain.map(v=>({v,pt:project(v.lat,v.lon,p,cx,cy,rad)})).filter(a=>a.pt.z>-.025).sort((a,b)=>a.pt.z-b.pt.z).forEach(({v,pt})=>{
-      const s=v.size*rad/145*pt.scale;ctx.save();ctx.translate(pt.x,pt.y);ctx.rotate(v.angle);ctx.beginPath();ctx.ellipse(0,0,s,s*v.ratio,0,0,Math.PI*2);
-      ctx.fillStyle=v.step<=lev?grass:(v.tone>.5?'#d2bd9a':'#958b83');ctx.globalAlpha=v.step<=lev?.5:.16;ctx.fill();ctx.restore();
-    });
-    if(pattern==='contours'||pattern==='waves'){
-      ctx.save();ctx.strokeStyle='#f4e8c9';ctx.globalAlpha=.14;ctx.lineWidth=1.25;
-      for(let i=-3;i<=3;i++){ctx.beginPath();if(pattern==='contours')ctx.ellipse(cx+i*rad*.12,cy+i*rad*.035,rad*(.5+Math.abs(i)*.12),rad*(.19+Math.abs(i)*.04),-.18,0,Math.PI*2);else{ctx.moveTo(cx-rad,cy+i*rad*.14);ctx.bezierCurveTo(cx-rad*.35,cy+i*rad*.14-18,cx+rad*.25,cy+i*rad*.14+19,cx+rad,cy+i*rad*.14-3);}ctx.stroke();}ctx.restore();
-    }else if(pattern==='dots'||pattern==='stars')f.pattern.forEach(v=>{const pt=project(v.lat,v.lon,p,cx,cy,rad);if(pt.z<.08)return;ctx.save();ctx.globalAlpha=.18+pt.z*.16;ctx.fillStyle='#fff0c4';ctx.beginPath();ctx.arc(pt.x,pt.y,v.size,0,Math.PI*2);ctx.fill();ctx.restore();});
 
+    // Тон поверхности медленно переходит от камня к зелени.
+    if(lev>0){ctx.fillStyle=grass;ctx.globalAlpha=.08+(.22*lev/FULL_STEPS);ctx.beginPath();ctx.arc(cx,cy,rad,0,Math.PI*2);ctx.fill();ctx.globalAlpha=1;}
+
+    // Материки с неровной береговой линией, тенями и внутренними хребтами.
+    const landTones=['#987d70','#b38f72','#8c877f','#c0a184'];
+    f.landmasses.map(v=>({v,pt:project(v.lat,v.lon,p,cx,cy,rad)})).filter(o=>o.pt.z>.05).sort((a,b)=>a.pt.z-b.pt.z).forEach(({v,pt})=>{
+      const rw=rad*v.rx*pt.scale,rh=rad*v.ry*pt.scale;
+      ctx.save();ctx.translate(pt.x,pt.y);ctx.rotate(v.angle);
+      const points=30;ctx.beginPath();
+      for(let i=0;i<points;i++){
+        const angle=i/points*Math.PI*2,wobble=1+.095*Math.sin(angle*3+v.phase)+.055*Math.cos(angle*5-v.phase*.8)+.035*Math.sin(angle*7+v.tone);
+        const x=Math.cos(angle)*rw*wobble,y=Math.sin(angle)*rh*wobble;
+        if(i===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);
+      }
+      ctx.closePath();const green=v.step<=lev;
+      ctx.fillStyle=green?grass:landTones[v.tone];ctx.globalAlpha=green?.72:.78;
+      ctx.shadowColor='#1c2934';ctx.shadowBlur=4;ctx.fill();ctx.shadowBlur=0;
+      ctx.strokeStyle=green?'rgba(220,236,173,.34)':'rgba(242,218,184,.38)';ctx.lineWidth=Math.max(.65,rad*.006);ctx.stroke();
+      ctx.globalAlpha=.16;ctx.strokeStyle=green?'#e7f2c0':'#f3dfc5';ctx.lineWidth=Math.max(.7,rad*.008);
+      ctx.beginPath();ctx.moveTo(-rw*.55,-rh*.08);ctx.bezierCurveTo(-rw*.12,-rh*.48,rw*.12,rh*.32,rw*.57,-rh*.22);ctx.stroke();
+      ctx.beginPath();ctx.moveTo(-rw*.32,rh*.28);ctx.quadraticCurveTo(rw*.1,-rh*.08,rw*.42,rh*.24);ctx.stroke();
+      ctx.restore();
+    });
+
+    // Минеральные пятна и мхи постепенно проявляются по ходу роста.
+    f.terrain.map(v=>({v,pt:project(v.lat,v.lon,p,cx,cy,rad)})).filter(o=>o.pt.z>-.02).sort((a,b)=>a.pt.z-b.pt.z).forEach(({v,pt})=>{
+      const s=v.size*rad/145*pt.scale;ctx.save();ctx.translate(pt.x,pt.y);ctx.rotate(v.angle);
+      ctx.beginPath();ctx.ellipse(0,0,s,s*v.ratio,0,0,Math.PI*2);
+      ctx.fillStyle=v.step<=lev?grass:(v.tone>.5?'#d8c4a4':'#777982');ctx.globalAlpha=v.step<=lev?.33:.12;ctx.fill();
+      if(v.step<=lev){ctx.beginPath();ctx.ellipse(-s*.1,-s*.13,s*.38,s*.18,-.2,0,Math.PI*2);ctx.fillStyle='#eff0c8';ctx.globalAlpha=.12;ctx.fill();}
+      ctx.restore();
+    });
+
+    // Кратеры добавляют объём и читаются на голой планете.
+    f.craters.forEach(v=>{
+      const pt=project(v.lat,v.lon,p,cx,cy,rad);if(pt.z<.12)return;
+      const s=v.size*rad*pt.scale;ctx.save();ctx.translate(pt.x,pt.y);ctx.rotate(v.angle);ctx.scale(1,.62);
+      ctx.strokeStyle='rgba(74,65,68,'+(.12+v.depth*.18)+')';ctx.lineWidth=Math.max(1,s*.18);
+      ctx.beginPath();ctx.ellipse(0,0,s,s*.72,0,0,Math.PI*2);ctx.stroke();
+      ctx.strokeStyle='rgba(246,227,199,'+(.12+v.depth*.2)+')';ctx.lineWidth=Math.max(.8,s*.12);
+      ctx.beginPath();ctx.ellipse(-s*.12,-s*.1,s*.82,s*.58,0,Math.PI*.08,Math.PI*1.78);ctx.stroke();
+      ctx.fillStyle='rgba(47,54,70,.08)';ctx.beginPath();ctx.ellipse(s*.08,s*.1,s*.5,s*.31,0,0,Math.PI*2);ctx.fill();ctx.restore();
+    });
+
+    // Полярные шапки и мягкие геологические линии.
+    [-1,1].forEach(sign=>{
+      const pt=project(sign*1.31,0,p,cx,cy,rad);
+      if(pt.z>.08){ctx.save();ctx.translate(pt.x,pt.y);const cap=ctx.createRadialGradient(0,0,rad*.025,0,0,rad*.18);
+        cap.addColorStop(0,'rgba(250,246,225,.58)');cap.addColorStop(1,'rgba(250,246,225,0)');
+        ctx.fillStyle=cap;ctx.beginPath();ctx.ellipse(0,0,rad*.18*pt.scale,rad*.075*pt.scale,0,0,Math.PI*2);ctx.fill();ctx.restore();}
+    });
+    ctx.save();ctx.strokeStyle='rgba(230,213,181,.10)';ctx.lineWidth=1;
+    for(let i=-2;i<=2;i++){ctx.beginPath();ctx.ellipse(cx,cy+i*rad*.045,rad*.92,rad*(.16+Math.abs(i)*.035),-.06,0,Math.PI*2);ctx.stroke();}
+    ctx.restore();
+
+    if(pattern==='contours'||pattern==='waves'){
+      ctx.save();ctx.strokeStyle='#f4e8c9';ctx.globalAlpha=.13;ctx.lineWidth=1.2;
+      for(let i=-3;i<=3;i++){ctx.beginPath();
+        if(pattern==='contours')ctx.ellipse(cx+i*rad*.12,cy+i*rad*.035,rad*(.5+Math.abs(i)*.12),rad*(.19+Math.abs(i)*.04),-.18,0,Math.PI*2);
+        else{ctx.moveTo(cx-rad,cy+i*rad*.14);ctx.bezierCurveTo(cx-rad*.35,cy+i*rad*.14-18,cx+rad*.25,cy+i*rad*.14+19,cx+rad,cy+i*rad*.14-3);}
+        ctx.stroke();
+      }ctx.restore();
+    }else if(pattern==='dots'||pattern==='stars'){
+      f.pattern.forEach(v=>{const pt=project(v.lat,v.lon,p,cx,cy,rad);if(pt.z<.08)return;ctx.save();ctx.globalAlpha=.17+pt.z*.14;ctx.fillStyle='#fff0c4';ctx.beginPath();ctx.arc(pt.x,pt.y,v.size,0,Math.PI*2);ctx.fill();ctx.restore();});
+    }
+
+    // Кусты, деревья и выбранные украшения появляются только на освещённой стороне.
     const objects=[];
     if(lev>=3)f.bushes.forEach(v=>{if(v.step<=lev)objects.push({type:'bush',v,pt:project(v.lat,v.lon,p,cx,cy,rad)});});
     if(lev>=6)f.trees.forEach(v=>{if(v.step<=lev)objects.push({type:'tree',v,pt:project(v.lat,v.lon,p,cx,cy,rad)});});
@@ -242,36 +315,71 @@
     objects.filter(o=>o.pt.z>.04).sort((a,b)=>a.pt.z-b.pt.z).forEach(o=>{
       const pt=o.pt,s=o.v.size*rad/145*pt.scale;ctx.save();ctx.translate(pt.x,pt.y);
       if(o.type==='bush'){
-        ctx.fillStyle=grass;ctx.globalAlpha=.92;ctx.beginPath();ctx.ellipse(-s*.32,0,s*.58,s*.48,-.2,0,Math.PI*2);ctx.fill();ctx.beginPath();ctx.ellipse(s*.25,-s*.16,s*.58,s*.55,.25,0,Math.PI*2);ctx.fill();ctx.beginPath();ctx.ellipse(s*.45,s*.13,s*.45,s*.38,0,0,Math.PI*2);ctx.fill();
+        ctx.fillStyle=grass;ctx.globalAlpha=.92;ctx.beginPath();ctx.ellipse(-s*.32,0,s*.58,s*.48,-.2,0,Math.PI*2);ctx.fill();
+        ctx.beginPath();ctx.ellipse(s*.25,-s*.16,s*.58,s*.55,.25,0,Math.PI*2);ctx.fill();
+        ctx.beginPath();ctx.ellipse(s*.45,s*.13,s*.45,s*.38,0,0,Math.PI*2);ctx.fill();
+        ctx.fillStyle='rgba(244,241,199,.18)';ctx.beginPath();ctx.arc(-s*.22,-s*.28,s*.19,0,Math.PI*2);ctx.fill();
       }else if(o.type==='tree'){
-        ctx.globalAlpha=.9;ctx.strokeStyle='#7b6047';ctx.lineWidth=Math.max(1.6,s*.2);ctx.lineCap='round';ctx.beginPath();ctx.moveTo(0,s*.45);ctx.lineTo(0,-s*.28);ctx.stroke();ctx.fillStyle=tree;
-        ctx.beginPath();ctx.arc(-s*.27,-s*.22,s*.45,0,Math.PI*2);ctx.fill();ctx.beginPath();ctx.arc(s*.25,-s*.25,s*.48,0,Math.PI*2);ctx.fill();ctx.beginPath();ctx.arc(0,-s*.55,s*.52,0,Math.PI*2);ctx.fill();
+        ctx.globalAlpha=.94;ctx.strokeStyle='#76553f';ctx.lineWidth=Math.max(1.6,s*.2);ctx.lineCap='round';
+        ctx.beginPath();ctx.moveTo(0,s*.45);ctx.lineTo(0,-s*.28);ctx.stroke();ctx.fillStyle=tree;
+        ctx.beginPath();ctx.arc(-s*.27,-s*.22,s*.45,0,Math.PI*2);ctx.fill();
+        ctx.beginPath();ctx.arc(s*.25,-s*.25,s*.48,0,Math.PI*2);ctx.fill();
+        ctx.beginPath();ctx.arc(0,-s*.55,s*.52,0,Math.PI*2);ctx.fill();
+        ctx.fillStyle='rgba(255,244,197,.16)';ctx.beginPath();ctx.arc(-s*.28,-s*.53,s*.17,0,Math.PI*2);ctx.fill();
       }else if(o.type==='mountain'){
-        ctx.fillStyle='#c9b49b';ctx.globalAlpha=.8;ctx.beginPath();ctx.moveTo(-s,s*.3);ctx.quadraticCurveTo(-s*.85,-s*.65,-s*.18,-s*.48);ctx.quadraticCurveTo(s*.42,-s*.92,s,s*.3);ctx.closePath();ctx.fill();ctx.fillStyle='#eee0bf';ctx.globalAlpha=.32;ctx.beginPath();ctx.ellipse(-s*.18,-s*.27,s*.35,s*.15,-.2,0,Math.PI*2);ctx.fill();
+        ctx.fillStyle='#c9b49b';ctx.globalAlpha=.82;ctx.beginPath();ctx.moveTo(-s,s*.3);
+        ctx.quadraticCurveTo(-s*.85,-s*.65,-s*.18,-s*.48);ctx.quadraticCurveTo(s*.42,-s*.92,s,s*.3);ctx.closePath();ctx.fill();
+        ctx.fillStyle='#eee0bf';ctx.globalAlpha=.35;ctx.beginPath();ctx.ellipse(-s*.18,-s*.27,s*.35,s*.15,-.2,0,Math.PI*2);ctx.fill();
       }else if(o.type==='flower'){
-        ctx.globalAlpha=.88;ctx.fillStyle='#f2d89e';for(let j=0;j<5;j++){const a=j*Math.PI*2/5;ctx.beginPath();ctx.arc(Math.cos(a)*s*.24,Math.sin(a)*s*.24,s*.23,0,Math.PI*2);ctx.fill();}ctx.fillStyle='#a77d44';ctx.beginPath();ctx.arc(0,0,s*.16,0,Math.PI*2);ctx.fill();
-      }else{const g=ctx.createRadialGradient(-s*.2,-s*.25,1,0,0,s);g.addColorStop(0,'#fff4d2');g.addColorStop(1,'#d6a86e');ctx.fillStyle=g;ctx.globalAlpha=.8;ctx.beginPath();ctx.arc(0,0,s*.48,0,Math.PI*2);ctx.fill();}
+        ctx.globalAlpha=.9;ctx.fillStyle='#f2d89e';for(let j=0;j<5;j++){const a=j*Math.PI*2/5;ctx.beginPath();ctx.arc(Math.cos(a)*s*.24,Math.sin(a)*s*.24,s*.23,0,Math.PI*2);ctx.fill();}
+        ctx.fillStyle='#a77d44';ctx.beginPath();ctx.arc(0,0,s*.16,0,Math.PI*2);ctx.fill();
+      }else{const g=ctx.createRadialGradient(-s*.2,-s*.25,1,0,0,s);g.addColorStop(0,'#fff4d2');g.addColorStop(1,'#d6a86e');ctx.fillStyle=g;ctx.globalAlpha=.82;ctx.beginPath();ctx.arc(0,0,s*.48,0,Math.PI*2);ctx.fill();}
       ctx.restore();
     });
-    hitTargets=[];const seconds=time/1000;
+
+    hitTargets=[];
     p.residents.forEach(r=>{
       const wobble=Math.sin(seconds*.43+r.phase)*(r.wobble||.07);
       const pt=project(r.lat+Math.cos(seconds*.65+r.phase)*.018,r.lon+(r.speed||.07)*seconds+wobble+Math.sin(seconds*.9+r.phase)*.018,p,cx,cy,rad);
       if(pt.z<.15)return;const bob=Math.abs(Math.sin(seconds*2.4+r.phase))*2,size=Math.max(.65,rad/145)*pt.scale;
       drawResident(ctx,r,pt.x,pt.y-bob,size,seconds);hitTargets.push({id:r.id,x:pt.x,y:pt.y-bob,radius:17*size,z:pt.z});
     });
-    // Если два соседа встречаются рядом, между ними вспыхивает маленькая искорка.
     for(let i=0;i<hitTargets.length;i++)for(let j=i+1;j<hitTargets.length;j++){
       const a=hitTargets[i],b=hitTargets[j],distance=Math.hypot(a.x-b.x,a.y-b.y);
-      if(distance<42&&distance>8){ctx.save();ctx.globalAlpha=.55;ctx.fillStyle='#ffe2a4';ctx.beginPath();ctx.arc((a.x+b.x)/2,(a.y+b.y)/2-12,2.1,0,Math.PI*2);ctx.fill();ctx.restore();}
+      if(distance<42&&distance>8){ctx.save();ctx.globalAlpha=.45;ctx.fillStyle='#ffe2a4';ctx.beginPath();ctx.arc((a.x+b.x)/2,(a.y+b.y)/2-12,1.8,0,Math.PI*2);ctx.fill();ctx.restore();}
     }
-    ctx.restore(); // clip
-    ctx.restore(); // surface
-    ctx.save();ctx.beginPath();ctx.arc(cx,cy,rad,0,Math.PI*2);ctx.strokeStyle='rgba(255,239,201,.24)';ctx.lineWidth=1.4;ctx.stroke();
-    const shine=ctx.createRadialGradient(cx-rad*.42,cy-rad*.5,2,cx-rad*.35,cy-rad*.4,rad*.85);shine.addColorStop(0,'rgba(255,255,255,.22)');shine.addColorStop(1,'rgba(255,255,255,0)');
-    ctx.fillStyle=shine;ctx.beginPath();ctx.arc(cx,cy,rad,0,Math.PI*2);ctx.fill();ctx.restore();if(decor==='rings')drawRing(ctx,cx,cy,rad,true);
-  }
+    ctx.restore(); // клип поверхности
+    ctx.restore(); // тело планеты
 
+    // Облака дрейфуют по сфере и вращаются вместе с континентами, оставаясь прозрачными.
+    ctx.save();ctx.beginPath();ctx.arc(cx,cy,rad*1.022,0,Math.PI*2);ctx.clip();
+    f.clouds.forEach(cloud=>{
+      const lat=cloud.lat+Math.sin(seconds*.12+cloud.phase)*.012;
+      const lon=cloud.lon+cloud.speed*seconds;
+      const pt=project(lat,lon,p,cx,cy,rad*1.012);if(pt.z<.16)return;
+      const s=cloud.size*rad*pt.scale;
+      ctx.save();ctx.translate(pt.x,pt.y);ctx.rotate(cloud.angle+p.rotation.y*.08);
+      ctx.fillStyle='#f5fbff';
+      ctx.globalAlpha=(.055+Math.min(.055,pt.z*.065))*(.8+.2*Math.sin(seconds*.15+cloud.phase));
+      ctx.beginPath();ctx.ellipse(-s*.42,0,s*.62,s*.25,0,0,Math.PI*2);ctx.fill();
+      ctx.beginPath();ctx.ellipse(0,-s*.07,s*.56,s*.34,0,0,Math.PI*2);ctx.fill();
+      ctx.beginPath();ctx.ellipse(s*.43,0,s*.66,s*.23,0,0,Math.PI*2);ctx.fill();
+      ctx.restore();
+    });
+    ctx.restore();
+
+    // Голубой лимб, отражённый блик и глубокая мягкая тень.
+    ctx.save();ctx.beginPath();ctx.arc(cx,cy,rad*1.006,0,Math.PI*2);
+    ctx.strokeStyle='rgba(142,225,235,.28)';ctx.lineWidth=3.2;ctx.shadowColor='#6dd7e8';ctx.shadowBlur=15;ctx.stroke();
+    ctx.shadowBlur=0;ctx.beginPath();ctx.arc(cx,cy,rad,0,Math.PI*2);ctx.strokeStyle='rgba(255,239,201,.34)';ctx.lineWidth=1.1;ctx.stroke();
+    const shine=ctx.createRadialGradient(cx-rad*.42,cy-rad*.5,2,cx-rad*.35,cy-rad*.4,rad*.88);
+    shine.addColorStop(0,'rgba(255,255,255,.25)');shine.addColorStop(.45,'rgba(255,255,255,.055)');shine.addColorStop(1,'rgba(255,255,255,0)');
+    ctx.fillStyle=shine;ctx.beginPath();ctx.arc(cx,cy,rad,0,Math.PI*2);ctx.fill();
+    const shade=ctx.createRadialGradient(cx+rad*.48,cy+rad*.35,rad*.12,cx+rad*.48,cy+rad*.35,rad*.9);
+    shade.addColorStop(0,'rgba(10,22,47,0)');shade.addColorStop(1,'rgba(10,22,47,.23)');
+    ctx.fillStyle=shade;ctx.beginPath();ctx.arc(cx,cy,rad,0,Math.PI*2);ctx.fill();ctx.restore();
+    if(decor==='rings')drawRing(ctx,cx,cy,rad,true);
+  }
   function preview(r){const c=$('#residentPreview'),ctx=c.getContext('2d');ctx.clearRect(0,0,120,120);const g=ctx.createLinearGradient(0,0,120,120);g.addColorStop(0,'#fff8df');g.addColorStop(1,'#e8e8d0');ctx.fillStyle=g;ctx.beginPath();ctx.arc(60,60,54,0,Math.PI*2);ctx.fill();drawResident(ctx,r,60,58,2.45,0);}
   let dialogId=null,dialogPending=false;
   function openResident(r,pending){

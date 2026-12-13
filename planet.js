@@ -7,9 +7,19 @@
   const canvas = $('#planetCanvas'), view = $('#concentrationView');
   if (!canvas || !view) return;
 
+  const SAFE_PALETTES = {
+    grass:[{id:'grass-default',name:'Шалфейная',value:'#8cab64'},{id:'grass-mint',name:'Мятная',value:'#8ebc9d'},{id:'grass-olive',name:'Оливковая',value:'#9bab68'},{id:'grass-lime',name:'Липовая',value:'#a7b86f'},{id:'grass-teal',name:'Морская зелень',value:'#75a99b'}],
+    tree:[{id:'tree-default',name:'Лесная',value:'#668c68'},{id:'tree-sage',name:'Шалфейная',value:'#7c987d'},{id:'tree-teal',name:'Бирюзовая',value:'#54877e'},{id:'tree-olive',name:'Оливковая',value:'#82965f'},{id:'tree-mint',name:'Мятная',value:'#709d8c'}],
+    sand:[{id:'sand-default',name:'Тёплый песок',value:'#d7bd91'},{id:'sand-shell',name:'Ракушечный',value:'#dfc49a'},{id:'sand-oat',name:'Овсяный',value:'#cdb68f'},{id:'sand-peach',name:'Персиковый',value:'#d9b69b'},{id:'sand-stone',name:'Светлый камень',value:'#c6b59a'}],
+    water:[{id:'water-default',name:'Морская дымка',value:'#7fa8b4'},{id:'water-lagoon',name:'Лагуна',value:'#78a2b3'},{id:'water-sky',name:'Небесная',value:'#88aebc'},{id:'water-slate',name:'Сланцевая',value:'#789eaa'},{id:'water-mist',name:'Туманная бухта',value:'#91b2b8'}]
+  };
+  const safePaletteValue=(type,index)=>SAFE_PALETTES[type][index%SAFE_PALETTES[type].length].value;
+  const stableIndex=(value)=>Array.from(String(value||'')).reduce((n,ch)=>((n*31+ch.charCodeAt(0))>>>0),0);
   const DEFAULTS = {
-    grass:[{id:'grass-default',name:'Шалфейная',value:'#8cab64'}],
-    tree:[{id:'tree-default',name:'Лесная',value:'#4d7945'}],
+    grass:[SAFE_PALETTES.grass[0]],
+    tree:[SAFE_PALETTES.tree[0]],
+    sand:[SAFE_PALETTES.sand[0]],
+    water:[SAFE_PALETTES.water[0]],
     pattern:[{id:'pattern-default',name:'Без узора',value:'none'}],
     decoration:[{id:'decoration-default',name:'Без украшений',value:'none'}]
   };
@@ -49,11 +59,11 @@
   ];
   // Пять больших материков связаны узкими перешейками в одну дорожную сеть.
   const LAND_REGIONS=[
-    {lat:.16,lon:-2.42,rx:.55,ry:.39,angle:-.18,phase:.4},
-    {lat:-.16,lon:-1.22,rx:.57,ry:.40,angle:.22,phase:1.2},
-    {lat:.18,lon:0,rx:.60,ry:.43,angle:-.12,phase:2.1},
-    {lat:-.17,lon:1.22,rx:.57,ry:.40,angle:.19,phase:3.0},
-    {lat:.14,lon:2.42,rx:.55,ry:.39,angle:-.2,phase:4.1}
+    {lat:.16,lon:-2.42,rx:.405,ry:.292,angle:-.18,phase:.4},
+    {lat:-.16,lon:-1.22,rx:.418,ry:.302,angle:.22,phase:1.2},
+    {lat:.18,lon:0,rx:.43,ry:.315,angle:-.12,phase:2.1},
+    {lat:-.17,lon:1.22,rx:.418,ry:.302,angle:.19,phase:3.0},
+    {lat:.14,lon:2.42,rx:.405,ry:.292,angle:-.2,phase:4.1}
   ];
   const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
   const wrapLon=(v)=>{while(v>Math.PI)v-=Math.PI*2;while(v< -Math.PI)v+=Math.PI*2;return v;};
@@ -100,7 +110,7 @@
   const shortTime=ms=>{const t=Math.max(0,Math.ceil(ms/1000)),m=Math.floor(t/60),s=t%60,h=Math.floor(m/60);return h?h+' ч '+String(m%60).padStart(2,'0')+' мин':String(m).padStart(2,'0')+':'+String(s).padStart(2,'0');};
   const plural=(n,f)=>{const a=n%10,b=n%100;return b>=11&&b<=14?f[2]:a===1?f[0]:a>=2&&a<=4?f[1]:f[2];};
 
-  function newPlanet(n){return {id:n,name:'Планета '+n,seed:Math.floor(Math.random()*0x7fffffff),focusMs:0,activeSince:null,nextUnlocked:false,rotation:{x:-.18,y:rand(-.4,.4)},cosmetics:{grass:'grass-default',tree:'tree-default',pattern:'pattern-default',decoration:'decoration-default'},residents:[]};}
+  function newPlanet(n){return {id:n,name:'Планета '+n,seed:Math.floor(Math.random()*0x7fffffff),focusMs:0,activeSince:null,nextUnlocked:false,rotation:{x:-.18,y:rand(-.4,.4)},cosmetics:{grass:'grass-default',tree:'tree-default',sand:'sand-default',water:'water-default',pattern:'pattern-default',decoration:'decoration-default'},residents:[]};}
   function load(){
     let saved=null;try{saved=JSON.parse(localStorage.getItem(STORE));}catch{}
     const d={planets:[newPlanet(1)],currentId:1,nextId:2,inventory:JSON.parse(JSON.stringify(DEFAULTS)),dailyRewardDate:null,dailyTaskResidentDate:null,dailyBreathResidentDate:null,lastReward:null,pendingResidents:[],growthVersion:1};
@@ -125,7 +135,8 @@
     }
     d.growthVersion=2;
     d.inventory=d.inventory||{};Object.keys(DEFAULTS).forEach(k=>{if(!Array.isArray(d.inventory[k])||!d.inventory[k].length)d.inventory[k]=DEFAULTS[k].slice();});
-    d.planets.forEach(p=>{p.focusMs=Math.max(0,Number(p.focusMs)||0);p.activeSince=Number(p.activeSince)||null;p.nextUnlocked=!!p.nextUnlocked;p.residents=Array.isArray(p.residents)?p.residents:[];p.residents.forEach(ensureResidentProfile);p.rotation=Object.assign({x:-.18,y:0},p.rotation||{});p.cosmetics=Object.assign({grass:'grass-default',tree:'tree-default',pattern:'pattern-default',decoration:'decoration-default'},p.cosmetics||{});if(!p.seed)p.seed=Math.floor(Math.random()*0x7fffffff);});
+    ['grass','tree','sand','water'].forEach(type=>d.inventory[type].forEach((entry,index)=>{entry.value=safePaletteValue(type,stableIndex(entry.id||entry.name||index));}));
+    d.planets.forEach(p=>{p.focusMs=Math.max(0,Number(p.focusMs)||0);p.activeSince=Number(p.activeSince)||null;p.nextUnlocked=!!p.nextUnlocked;p.residents=Array.isArray(p.residents)?p.residents:[];p.residents.forEach(ensureResidentProfile);p.rotation=Object.assign({x:-.18,y:0},p.rotation||{});p.cosmetics=Object.assign({grass:'grass-default',tree:'tree-default',sand:'sand-default',water:'water-default',pattern:'pattern-default',decoration:'decoration-default'},p.cosmetics||{});if(!p.seed)p.seed=Math.floor(Math.random()*0x7fffffff);});
     d.pendingResidents.forEach(ensureResidentProfile);
     if(!d.planets.some(p=>p.id===d.currentId))d.currentId=d.planets[0].id;
     d.nextId=Math.max(Number(d.nextId)||1,...d.planets.map(p=>(Number(p.id)||0)+1));
@@ -158,7 +169,7 @@
     $('#residentCount').textContent=p.residents.length+'/'+MAX_RESIDENTS;
   }
   function fillSelect(el,list,value){el.innerHTML='';list.forEach(x=>{const o=document.createElement('option');o.value=x.id;o.textContent=x.name;el.append(o);});el.value=list.some(x=>x.id===value)?value:list[0].id;}
-  function renderCustom(){const p=current();fillSelect($('#planetGrassSelect'),data.inventory.grass,p.cosmetics.grass);fillSelect($('#planetTreeSelect'),data.inventory.tree,p.cosmetics.tree);fillSelect($('#planetPatternSelect'),data.inventory.pattern,p.cosmetics.pattern);fillSelect($('#planetDecorSelect'),data.inventory.decoration,p.cosmetics.decoration);}
+  function renderCustom(){const p=current();fillSelect($('#planetGrassSelect'),data.inventory.grass,p.cosmetics.grass);fillSelect($('#planetTreeSelect'),data.inventory.tree,p.cosmetics.tree);fillSelect($('#planetSandSelect'),data.inventory.sand,p.cosmetics.sand);fillSelect($('#planetWaterSelect'),data.inventory.water,p.cosmetics.water);fillSelect($('#planetPatternSelect'),data.inventory.pattern,p.cosmetics.pattern);fillSelect($('#planetDecorSelect'),data.inventory.decoration,p.cosmetics.decoration);}
   function renderResidents(){
     const p=current(),host=$('#planetResidentList');host.innerHTML='';
     if(!p.residents.length){const e=document.createElement('div');e.className='planet-residents-empty';e.textContent='Пока здесь никого нет. Жители приходят за выполненные задания и завершённые дыхательные практики.';host.append(e);}
@@ -183,8 +194,8 @@
   }
   function startFocus(){const active=running(),p=current();if(active){if(active.id===p.id)finishFocus();else toast('Сначала заверши концентрацию на другой планете.');return;}if(p.nextUnlocked){toast('Этот мир уже подарил новую планету. Выбери её, чтобы начать новую историю. ✨');return;}p.activeSince=Date.now();$('#focusSummary').hidden=true;save();renderAll();toast('Концентрация началась. Пусть мир растёт в своём темпе. 🌱');}
   function claimDaily(){
-    if(data.dailyRewardDate===today())return;const type=pick(['grass','tree','pattern','decoration']);let reward;
-    if(type==='grass'||type==='tree')reward={id:makeId(type),name:pick(['Мятный','Лимонный','Мшистый','Лавандовый','Медовый','Ягодный','Морской','Персиковый'])+(type==='grass'?' оттенок':' цвет'),value:hsl(type==='grass'?rand(70,155):rand(20,145),rand(28,62),rand(39,68))};
+    if(data.dailyRewardDate===today())return;const type=pick(['grass','tree','sand','water','pattern','decoration']);let reward;
+    if(['grass','tree','sand','water'].includes(type)){const color=pick(SAFE_PALETTES[type].slice(1));reward={id:makeId(type),name:color.name,value:color.value};}
     else if(type==='pattern'){const v=pick(PATTERNS);reward={id:makeId(type),name:v.name,value:v.value};}
     else{const v=pick(DECORATIONS);reward={id:makeId(type),name:v.name,value:v.value};}
     data.inventory[type].push(reward);data.dailyRewardDate=today();data.lastReward={type,name:reward.name,id:reward.id};save();renderCustom();renderDaily();toast('Тебе выпало: '+reward.name+'! Открой настройки планеты, чтобы применить подарок.');
@@ -278,7 +289,7 @@
     while(landTexture.length<1050&&attempts<16000){
       attempts++;
       const lat=rf(-.62,.62),lon=rf(-Math.PI,Math.PI);
-      if(isLandPoint(lat,lon))landTexture.push({lat,lon,size:rf(.55,1.8),tone:r(),angle:rf(0,6.28),step:1+Math.floor(r()*FULL_STEPS)});
+      if(isInteriorLandPoint(lat,lon))landTexture.push({lat,lon,size:rf(.55,1.8),tone:r(),angle:rf(0,6.28),step:1+Math.floor(r()*FULL_STEPS)});
     }
     const f={
       terrain:many(95,()=>({size:rf(5,18),ratio:rf(.48,1.55),angle:rf(0,Math.PI),step:1+Math.floor(r()*FULL_STEPS),tone:r()})),
@@ -288,7 +299,6 @@
       bushes:manyLand(100,()=>({step:3+Math.floor(r()*7),size:rf(3.5,8)})),
       ornaments:manyLand(34,()=>({size:rf(4,12)})),
       pattern:many(60,()=>({size:rf(1,2.4)})),
-      clouds:many(22,()=>({size:rf(.035,.07),angle:rf(0,Math.PI*2),speed:rf(.002,.005),phase:rf(0,6.28),stretch:rf(1.7,3.2)})),
       oceanTexture:many(260,()=>({size:rf(.5,1.3),tone:r()}))
     };
     cache.set(p.id,f);return f;
@@ -306,7 +316,7 @@
     return {x:dx*c+dy*s,y:-dx*s+dy*c};
   }
   function bridgeLinks(){
-    return LAND_REGIONS.map((region,index)=>({from:index,to:(index+1)%LAND_REGIONS.length,width:.055}));
+    return LAND_REGIONS.map((region,index)=>({from:index,to:(index+1)%LAND_REGIONS.length,width:.032}));
   }
   function bridgeDistance(lat,lon,link){
     const a=LAND_REGIONS[link.from],b=LAND_REGIONS[link.to];
@@ -324,10 +334,16 @@
     }
     return bridgeLinks().some(link=>bridgeDistance(lat,lon,link)<=link.width);
   }
+  function isInteriorLandPoint(lat,lon){
+    return LAND_REGIONS.some((region,index)=>{
+      const local=regionLocal(lat,lon,index);
+      return (local.x/region.rx)**2+(local.y/region.ry)**2<=.58;
+    });
+  }
   function randomLandPoint(rng){
     for(let tries=0;tries<900;tries++){
       const lat=(rng()-.5)*1.12,lon=(rng()*2-1)*Math.PI;
-      if(isLandPoint(lat,lon))return {lat,lon};
+      if(isInteriorLandPoint(lat,lon))return {lat,lon};
     }
     const index=Math.floor(rng()*LAND_REGIONS.length),region=LAND_REGIONS[index];
     return {lat:region.lat+(rng()-.5)*.24,lon:wrapLon(region.lon+(rng()-.5)*.3)};
@@ -462,6 +478,7 @@
     const ctx=canvas.getContext('2d');ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
     const p=current(),now=Date.now(),growthMs=totalMs(p,now),lev=steps(p,now);
     const grass=owned('grass',p.cosmetics.grass).value,tree=owned('tree',p.cosmetics.tree).value;
+    const sand=owned('sand',p.cosmetics.sand).value,water=owned('water',p.cosmetics.water).value;
     const pattern=owned('pattern',p.cosmetics.pattern).value,decor=owned('decoration',p.cosmetics.decoration).value;
     const cx=w/2,cy=h/2+4,rad=Math.min(w*.325,h*.405,166),f=features(p),seconds=time/1000;
     const waterRaw=clamp((growthMs/FULL_TIME-.045)/.88,0,1);
@@ -481,7 +498,7 @@
     // Океан постепенно проявляется на каменистой поверхности, а не возникает с самого начала.
     if(waterProgress>0){
       const ocean=ctx.createRadialGradient(cx-rad*.26,cy-rad*.4,rad*.02,cx,cy,rad*1.08);
-      ocean.addColorStop(0,'#9bb2b4');ocean.addColorStop(.48,'#78969c');ocean.addColorStop(1,'#587780');
+      ocean.addColorStop(0,water);ocean.addColorStop(.52,water);ocean.addColorStop(1,water);
       ctx.globalAlpha=.92*waterProgress;ctx.fillStyle=ocean;ctx.fillRect(cx-rad,cy-rad,rad*2,rad*2);ctx.globalAlpha=1;
       f.oceanTexture.forEach(dot=>{
         const pt=project(dot.lat,dot.lon,p,cx,cy,rad);if(pt.z<=.06)return;
@@ -509,35 +526,31 @@
     drawBridgeLayer('#bca17e',1,1);
     drawBridgeLayer('#9f8b68',.72,.9);
     if(greenProgress>0)drawBridgeLayer(grass,.52,greenProgress*.94);
-    // Контуры материков: песчаная кромка, матовая земля и всё более плотная трава.
-    LAND_REGIONS.forEach((region,index)=>{
+    // Отдельные проходы: песок всех берегов, затем земля, затем трава.
+    const continentPaths=LAND_REGIONS.map((region,index)=>{
       const centre=project(region.lat,region.lon,p,cx,cy,rad);
-      if(centre.z<-.42)return;
-      const shape=(shrink)=>{
-        ctx.beginPath();const count=56;
+      const makePath=(shrink)=>{
+        const path=new Path2D(),count=72;
         for(let i=0;i<=count;i++){
           const a=i/count*Math.PI*2;
-          const noise=1+.075*Math.sin(a*3+region.phase)+.045*Math.cos(a*5-region.phase*.7)+.025*Math.sin(a*8+index);
+          const noise=1+.055*Math.sin(a*3+region.phase)+.032*Math.cos(a*5-region.phase*.7)+.018*Math.sin(a*8+index);
           const ex=Math.cos(a)*region.rx*rad*shrink*noise,ey=Math.sin(a)*region.ry*rad*shrink*noise;
           const c=Math.cos(region.angle),s=Math.sin(region.angle),x=ex*c-ey*s,y=ex*s+ey*c;
           const point={x:centre.x+x*centre.scale,y:centre.y+y*centre.scale};
-          if(i===0)ctx.moveTo(point.x,point.y);else ctx.lineTo(point.x,point.y);
+          if(i===0)path.moveTo(point.x,point.y);else path.lineTo(point.x,point.y);
         }
-        ctx.closePath();
+        path.closePath();return path;
       };
-      ctx.save();
-      shape(1.055);ctx.fillStyle='#d5bc92';ctx.globalAlpha=.97;ctx.fill();
-      ctx.strokeStyle='rgba(244,223,187,.8)';ctx.lineWidth=Math.max(1,rad*.012);ctx.stroke();
-      shape(.975);ctx.fillStyle=landTones[index%landTones.length];ctx.globalAlpha=1;ctx.fill();
-      if(greenProgress>0){shape(.94);ctx.fillStyle=grass;ctx.globalAlpha=.94*greenProgress;ctx.fill();}
-      shape(.985);ctx.strokeStyle='rgba(235,215,181,.74)';ctx.lineWidth=Math.max(1.1,rad*.014);ctx.globalAlpha=.85;ctx.stroke();
-      ctx.restore();
-    });
-
+      return {index,centre,shore:makePath(1.07),land:makePath(1),grass:makePath(.945)};
+    }).filter(entry=>entry.centre.z>-.42);
+    ctx.save();ctx.fillStyle=sand;ctx.strokeStyle='rgba(247,231,201,.88)';ctx.lineWidth=Math.max(1.1,rad*.012);
+    continentPaths.forEach(entry=>{ctx.fill(entry.shore);ctx.stroke(entry.shore);});ctx.restore();
+    ctx.save();continentPaths.forEach(entry=>{ctx.fillStyle=landTones[entry.index%landTones.length];ctx.fill(entry.land);});ctx.restore();
+    if(greenProgress>0){ctx.save();ctx.globalAlpha=.96*greenProgress;ctx.fillStyle=grass;continentPaths.forEach(entry=>ctx.fill(entry.grass));ctx.restore();}
     // Мелкая фактура на суше: плотные крапинки травы постепенно заполняют поверхность.
     f.landTexture.forEach(dot=>{
       const pt=project(dot.lat,dot.lon,p,cx,cy,rad);
-      if(pt.z<=.08||dot.step>lev)return;
+      if(pt.z<=.08||dot.step>lev||!isInteriorLandPoint(dot.lat,dot.lon))return;
       const size=Math.max(.45,dot.size*pt.scale);
       ctx.save();ctx.globalAlpha=.2+greenProgress*.45;ctx.fillStyle=greenTones[Math.floor(dot.tone*greenTones.length)%greenTones.length];
       ctx.beginPath();ctx.arc(pt.x,pt.y,size,0,Math.PI*2);ctx.fill();ctx.restore();
@@ -600,17 +613,6 @@
       hitTargets.push({id:resident.id,x:pt.x,y:pt.y-bob,radius:17*size,z:pt.z});
     });
 
-    // Облака остаются тонкими и полупрозрачными, чтобы не перекрывать карту.
-    f.clouds.forEach(cloud=>{
-      const lat=cloud.lat+Math.sin(seconds*.12+cloud.phase)*.012,lon=cloud.lon+cloud.speed*seconds;
-      const pt=project(lat,lon,p,cx,cy,rad*1.008);if(pt.z<.2)return;
-      const s=cloud.size*rad*pt.scale;
-      ctx.save();ctx.translate(pt.x,pt.y);ctx.rotate(cloud.angle+p.rotation.y*.08);
-      ctx.fillStyle='#f5fbff';ctx.globalAlpha=.025+.018*pt.z;
-      ctx.beginPath();ctx.ellipse(-s*.42,0,s*.62,s*.25,0,0,Math.PI*2);ctx.fill();
-      ctx.beginPath();ctx.ellipse(0,-s*.07,s*.56,s*.34,0,0,Math.PI*2);ctx.fill();
-      ctx.beginPath();ctx.ellipse(s*.43,0,s*.66,s*.23,0,0,Math.PI*2);ctx.fill();ctx.restore();
-    });
     ctx.restore(); // клип сферы
     if(decor==='rings'){ctx.save();drawRing(ctx,cx,cy,rad,true);ctx.restore();}
   }
@@ -663,7 +665,7 @@
   $('#focusButton').addEventListener('click',startFocus);$('#dailyPlanetReward').addEventListener('click',claimDaily);
   $('#togglePlanetCustom').addEventListener('click',()=>{const el=$('#planetCustomize');el.hidden=!el.hidden;if(!el.hidden)renderCustom();});
   $('#closePlanetCustom').addEventListener('click',()=>{$('#planetCustomize').hidden=true;});
-  [['planetGrassSelect','grass'],['planetTreeSelect','tree'],['planetPatternSelect','pattern'],['planetDecorSelect','decoration']].forEach(([sel,key])=>$('#'+sel).addEventListener('change',e=>{current().cosmetics[key]=e.target.value;save();drawPlanet(performance.now());}));
+  [['planetGrassSelect','grass'],['planetTreeSelect','tree'],['planetSandSelect','sand'],['planetWaterSelect','water'],['planetPatternSelect','pattern'],['planetDecorSelect','decoration']].forEach(([sel,key])=>$('#'+sel).addEventListener('change',e=>{current().cosmetics[key]=e.target.value;save();drawPlanet(performance.now());}));
 
   const meta=document.querySelector('meta[name="theme-color"]'),metaOriginal=meta?meta.content:'#344900';
   document.querySelectorAll('.nav-item').forEach(button=>button.addEventListener('click',()=>{

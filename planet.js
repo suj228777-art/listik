@@ -120,7 +120,7 @@
   function makeResident(){
     const hue=rand(0,360),pattern=pick(RESIDENT_PATTERNS),personality=pick(PERSONALITIES),other=(hue+rand(95,235))%360,marks=[];
     for(let i=0;i<9;i++)marks.push({x:rand(-5.4,5.4),y:rand(-5.8,5.8),r:rand(.7,1.7),a:rand(0,Math.PI*2)});
-    return {id:makeId('resident'),name:'',color:hsl(hue,rand(48,78),rand(38,68)),patternColor:hsl(other,rand(45,80),rand(33,72)),shape:pick(SHAPES),pattern:pattern[0],patternName:pattern[1],patternMarks:marks,personality:personality[0],personalityText:personality[1],lat:rand(-.48,.48),lon:rand(-Math.PI,Math.PI),phase:rand(0,Math.PI*2),wobble:rand(.04,.12),scale:rand(.86,1.14)};}
+    return {id:makeId('resident'),name:'',color:hsl(hue,rand(48,78),rand(38,68)),patternColor:hsl(other,rand(45,80),rand(33,72)),shape:pick(SHAPES),pattern:pattern[0],patternName:pattern[1],patternMarks:marks,personality:personality[0],personalityText:personality[1],lat:rand(-.48,.48),lon:rand(-Math.PI,Math.PI),phase:rand(0,Math.PI*2),wobble:rand(.04,.12),speed:rand(-.12,.12),scale:rand(.86,1.14)};}
   document.addEventListener('listik:resident-reward',e=>{data.pendingResidents.push(makeResident());save();renderResidents();const n=e.detail&&e.detail.streak||1;toast('Награда за '+n+' '+plural(n,['день','дня','дней'])+' серии — новый житель! ✿');});
 
   function drawResident(ctx,r,x,y,scale,time){
@@ -152,15 +152,19 @@
   let hitTargets=[],pointer=null;
   const cache=new Map();
   function features(p){
-    if(cache.has(p.id))return cache.get(p.id);const r=seeded(p.seed);
-    const point=()=>{const y=rand(-.87,.87);return {lat:Math.asin(y),lon:rand(-Math.PI,Math.PI)};};
+    if(cache.has(p.id))return cache.get(p.id);
+    // Вся география использует постоянный seed планеты: она не меняется после перезагрузки.
+    const r=seeded(p.seed), rf=(a,b)=>a+r()*(b-a);
+    const point=()=>{const y=rf(-.87,.87);return {lat:Math.asin(y),lon:rf(-Math.PI,Math.PI)};};
     const many=(n,more)=>Array.from({length:n},()=>Object.assign(point(),more()));
     const f={
-      terrain:many(92,()=>({size:rand(5.5,17),ratio:rand(.55,1.5),angle:rand(0,Math.PI),step:1+Math.floor(r()*FULL_STEPS),tone:r()})),
-      trees:many(47,()=>({step:6+Math.floor(r()*4),size:rand(4.5,8.5)})),
-      bushes:many(68,()=>({step:3+Math.floor(r()*7),size:rand(3.5,7.5)})),
-      ornaments:many(24,()=>({size:rand(4,11)})),pattern:many(54,()=>({size:rand(1,2.4)}))
-    };cache.set(p.id,f);return f;
+      terrain:many(92,()=>({size:rf(5.5,17),ratio:rf(.55,1.5),angle:rf(0,Math.PI),step:1+Math.floor(r()*FULL_STEPS),tone:r()})),
+      trees:many(47,()=>({step:6+Math.floor(r()*4),size:rf(4.5,8.5)})),
+      bushes:many(68,()=>({step:3+Math.floor(r()*7),size:rf(3.5,7.5)})),
+      ornaments:many(24,()=>({size:rf(4,11)})),
+      pattern:many(54,()=>({size:rf(1,2.4)}))
+    };
+    cache.set(p.id,f);return f;
   }
   function project(lat,lon,p,cx,cy,rad){
     const x=Math.cos(lat)*Math.sin(lon),y=Math.sin(lat),z=Math.cos(lat)*Math.cos(lon),ry=p.rotation.y||0,rx=p.rotation.x||0;
@@ -218,10 +222,15 @@
     hitTargets=[];const seconds=time/1000;
     p.residents.forEach(r=>{
       const wobble=Math.sin(seconds*.43+r.phase)*(r.wobble||.07);
-      const pt=project(r.lat+Math.cos(seconds*.65+r.phase)*.018,r.lon+wobble+Math.sin(seconds*.9+r.phase)*.018,p,cx,cy,rad);
+      const pt=project(r.lat+Math.cos(seconds*.65+r.phase)*.018,r.lon+(r.speed||.07)*seconds+wobble+Math.sin(seconds*.9+r.phase)*.018,p,cx,cy,rad);
       if(pt.z<.15)return;const bob=Math.abs(Math.sin(seconds*2.4+r.phase))*2,size=Math.max(.65,rad/145)*pt.scale;
       drawResident(ctx,r,pt.x,pt.y-bob,size,seconds);hitTargets.push({id:r.id,x:pt.x,y:pt.y-bob,radius:17*size,z:pt.z});
     });
+    // Если два соседа встречаются рядом, между ними вспыхивает маленькая искорка.
+    for(let i=0;i<hitTargets.length;i++)for(let j=i+1;j<hitTargets.length;j++){
+      const a=hitTargets[i],b=hitTargets[j],distance=Math.hypot(a.x-b.x,a.y-b.y);
+      if(distance<42&&distance>8){ctx.save();ctx.globalAlpha=.55;ctx.fillStyle='#ffe2a4';ctx.beginPath();ctx.arc((a.x+b.x)/2,(a.y+b.y)/2-12,2.1,0,Math.PI*2);ctx.fill();ctx.restore();}
+    }
     ctx.restore(); // clip
     ctx.restore(); // surface
     ctx.save();ctx.beginPath();ctx.arc(cx,cy,rad,0,Math.PI*2);ctx.strokeStyle='rgba(255,239,201,.24)';ctx.lineWidth=1.4;ctx.stroke();

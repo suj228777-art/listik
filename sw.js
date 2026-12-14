@@ -1,5 +1,5 @@
-const CACHE = 'listik-cache-v19';
-const FILES = ['./', './index.html', './styles.css', './app.js', './reminders.js', './breath.js', './planet.js', './backup.js', './extra.css', './manifest.webmanifest', './assets/mascot.svg', './assets/icon.svg', './assets/apple-touch-icon.png', './apple-touch-icon.png'];
+const CACHE = 'listik-cache-v20';
+const FILES = ['./', './index.html', './styles.css', './app.js', './reminders.js', './breath.js', './planet.js', './backup.js', './extra.css', './manifest.webmanifest', './assets/mascot.svg', './assets/icon.svg', './assets/apple-touch-icon.png', './apple-touch-icon.png?v=20'];
 
 self.addEventListener('install', (e) => e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting())));
 
@@ -35,7 +35,7 @@ self.addEventListener('push', (e) => {
   e.waitUntil(
     self.registration.showNotification(data.title || 'Листик 🌱', {
       body: data.body || 'Загляни к своим делам — маленький шаг уже ждёт.',
-      icon: './assets/apple-touch-icon.png',
+      icon: './apple-touch-icon.png?v=20',
       tag: data.tag || 'listik-reminder', // новое напоминание заменяет предыдущее, а не копится
       renotify: true,
       data: { url: data.url || './' },

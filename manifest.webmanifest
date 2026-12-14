@@ -9,7 +9,7 @@
   "background_color": "#f7f6eb",
   "theme_color": "#344900",
   "icons": [
-    {"src":"./assets/icon.svg","sizes":"any","type":"image/svg+xml","purpose":"any maskable"},
-    {"src":"./apple-touch-icon.png","sizes":"180x180","type":"image/png","purpose":"any"}
+    {"src":"./assets/icon.svg?v=20","sizes":"any","type":"image/svg+xml","purpose":"any maskable"},
+    {"src":"./apple-touch-icon.png?v=20","sizes":"180x180","type":"image/png","purpose":"any"}
   ]
 }
